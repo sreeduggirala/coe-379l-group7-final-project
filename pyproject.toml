@@ -1,0 +1,29 @@
+[project]
+name = "fable-macro"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "databento>=0.83.0",
+    "feedparser>=6.0.14",
+    "lxml>=6.1.1",
+    "markdown>=3.10.3",
+    "modal>=1.5.3",
+    "openai>=2.53.0",
+    "pandas>=3.0.5",
+    "pydantic>=2.13.4",
+    "python-dotenv>=1.2.2",
+    "pyyaml>=6.0.3",
+    "requests>=2.34.2",
+    "supabase>=2.31.0",
+    "xlrd>=2.0.2",
+    "yfinance>=1.5.2",
+]
+
+[dependency-groups]
+dev = [
+    "openpyxl>=3.1.5",
+    "pytest>=9.1.1",
+    "responses>=0.26.2",
+]
