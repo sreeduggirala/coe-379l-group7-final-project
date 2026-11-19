@@ -1,0 +1,110 @@
+# FOMC meeting calendar -- hand-maintained, since the Fed publishes this as
+# an HTML page (https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm),
+# not an API or feed. Verified against that page 2026-08-05. Update this
+# file each year once the Fed publishes the next year's schedule (usually
+# mid-prior-year).
+#
+# `date` is the meeting's second (decision) day -- when the statement and,
+# for starred meetings, the Summary of Economic Projections / dot plot
+# are released.
+fomc_meetings:
+  - date: "2026-01-28"
+    detail: "Jan 27-28 FOMC meeting"
+  - date: "2026-03-18"
+    detail: "Mar 17-18 FOMC meeting (SEP + dot plot)"
+  - date: "2026-04-29"
+    detail: "Apr 28-29 FOMC meeting"
+  - date: "2026-06-17"
+    detail: "Jun 16-17 FOMC meeting (SEP + dot plot)"
+  - date: "2026-07-29"
+    detail: "Jul 28-29 FOMC meeting"
+  - date: "2026-09-16"
+    detail: "Sep 15-16 FOMC meeting (SEP + dot plot)"
+  - date: "2026-10-28"
+    detail: "Oct 27-28 FOMC meeting"
+  - date: "2026-12-09"
+    detail: "Dec 8-9 FOMC meeting (SEP + dot plot)"
+
+# Macro data release calendar -- hand-maintained for the same reason as
+# fomc_meetings above: BLS blocks automated fetching site-wide, and BEA
+# has no machine-readable calendar API either, just an HTML schedule page.
+# Verified 2026-08-06 against BLS's current-year master schedule
+# (bls.gov/schedule/news_release/current_year.asp) and BEA's schedule page
+# (bea.gov/news/schedule). Re-verify before relying on a date close to it --
+# BLS pushed several early-2026 releases back due to a government-shutdown
+# data backlog, and both agencies reserve the right to reschedule.
+# `indicator` becomes the calendar_events title; `detail` says which
+# period's data it covers.
+macro_releases:
+  - date: "2026-08-07"
+    indicator: "Employment Situation (NFP)"
+    detail: "July 2026 jobs report -- nonfarm payrolls + unemployment rate"
+  - date: "2026-08-12"
+    indicator: "CPI"
+    detail: "July 2026 Consumer Price Index"
+  - date: "2026-08-26"
+    indicator: "GDP"
+    detail: "Q2 2026 second estimate + corporate profits"
+  - date: "2026-08-26"
+    indicator: "PCE"
+    detail: "July 2026 Personal Income and Outlays (PCE price index)"
+  - date: "2026-09-01"
+    indicator: "JOLTS"
+    detail: "July 2026 job openings"
+  - date: "2026-09-04"
+    indicator: "Employment Situation (NFP)"
+    detail: "August 2026 jobs report -- nonfarm payrolls + unemployment rate"
+  - date: "2026-09-11"
+    indicator: "CPI"
+    detail: "August 2026 Consumer Price Index"
+  - date: "2026-09-29"
+    indicator: "JOLTS"
+    detail: "August 2026 job openings"
+  - date: "2026-09-30"
+    indicator: "GDP"
+    detail: "Q2 2026 third estimate"
+  - date: "2026-09-30"
+    indicator: "PCE"
+    detail: "August 2026 Personal Income and Outlays (PCE price index)"
+  - date: "2026-10-02"
+    indicator: "Employment Situation (NFP)"
+    detail: "September 2026 jobs report -- nonfarm payrolls + unemployment rate"
+  - date: "2026-10-14"
+    indicator: "CPI"
+    detail: "September 2026 Consumer Price Index"
+  - date: "2026-10-29"
+    indicator: "GDP"
+    detail: "Q3 2026 advance estimate"
+  - date: "2026-10-29"
+    indicator: "PCE"
+    detail: "September 2026 Personal Income and Outlays (PCE price index)"
+  - date: "2026-11-03"
+    indicator: "JOLTS"
+    detail: "September 2026 job openings (no October release scheduled -- BLS's own 2026 schedule shows a gap between Sep 29 and Nov 3, most likely a shutdown-backlog artifact)"
+  - date: "2026-11-06"
+    indicator: "Employment Situation (NFP)"
+    detail: "October 2026 jobs report -- nonfarm payrolls + unemployment rate"
+  - date: "2026-11-10"
+    indicator: "CPI"
+    detail: "October 2026 Consumer Price Index"
+  - date: "2026-11-25"
+    indicator: "GDP"
+    detail: "Q3 2026 second estimate + corporate profits"
+  - date: "2026-11-25"
+    indicator: "PCE"
+    detail: "October 2026 Personal Income and Outlays (PCE price index)"
+  - date: "2026-12-01"
+    indicator: "JOLTS"
+    detail: "October 2026 job openings"
+  - date: "2026-12-04"
+    indicator: "Employment Situation (NFP)"
+    detail: "November 2026 jobs report -- nonfarm payrolls + unemployment rate"
+  - date: "2026-12-10"
+    indicator: "CPI"
+    detail: "November 2026 Consumer Price Index"
+  - date: "2026-12-23"
+    indicator: "GDP"
+    detail: "Q3 2026 third estimate"
+  - date: "2026-12-23"
+    indicator: "PCE"
+    detail: "November 2026 Personal Income and Outlays (PCE price index)"

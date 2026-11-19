@@ -1,0 +1,574 @@
+# Trigger registry -- build spec §8 "run loop" step 2 ("trigger sweep").
+#
+# Each trigger reads one series out of one table and evaluates one
+# condition against it. Condition vocabulary (kept deliberately small so
+# one evaluator in triggers.py can handle everything):
+#
+#   level_above / level_below     latest value vs a static threshold
+#   change_above / change_below   (latest - value `lookback` periods ago) vs threshold
+#   pct_change_above / pct_change_below   percent change over `lookback` periods vs threshold_pct
+#   zscore_above / zscore_below   (latest - mean(baseline)) / std(baseline) vs threshold,
+#                                  baseline = the `lookback` observations *before* the latest one
+#
+# `source` selects which table/key shape to read:
+#   series_observations: series_id
+#   market_prices:       ticker, field (open/high/low/close/volume)
+#   crypto_flows:        metric, entity
+#   cot_positioning:     report_type, market_name, field_name
+
+triggers:
+  - id: yield_curve_2s10s_inverted
+    description: "2s10s spread (T10Y2Y) is negative -- curve inverted"
+    category: rates
+    source: series_observations
+    key: {series_id: "FRED:T10Y2Y"}
+    condition: level_below
+    threshold: 0
+
+  - id: yield_curve_2s10s_resteepening
+    description: "2s10s spread has risen >25bps off its 60-day low (post-inversion steepening, historically a recession-timing marker)"
+    category: rates
+    source: series_observations
+    key: {series_id: "FRED:T10Y2Y"}
+    condition: change_above
+    lookback: 60
+    threshold: 0.25
+
+  - id: hy_oas_blowout
+    description: "HY OAS has widened >50bps over 10 trading days -- credit stress"
+    category: credit
+    source: series_observations
+    key: {series_id: "FRED:BAMLH0A0HYM2"}
+    condition: change_above
+    lookback: 10
+    threshold: 0.50
+
+  - id: hy_oas_extreme_tight
+    description: "HY OAS is a 26-week z-score extreme on the tight side -- complacent credit pricing"
+    category: credit
+    source: series_observations
+    key: {series_id: "FRED:BAMLH0A0HYM2"}
+    condition: zscore_below
+    lookback: 130
+    threshold: -2.0
+
+  - id: vix_spike
+    description: "VIX closes above 30 -- equity vol regime shift"
+    category: vol
+    source: market_prices
+    key: {ticker: "^VIX", field: close}
+    condition: level_above
+    threshold: 30
+
+  - id: vix_complacency
+    description: "VIX closes below 12 -- historically a low-vol-complacency extreme"
+    category: vol
+    source: market_prices
+    key: {ticker: "^VIX", field: close}
+    condition: level_below
+    threshold: 12
+
+  - id: initial_claims_trend_break
+    description: "Initial jobless claims up >15% vs 4 weeks ago -- labor-market inflection"
+    category: labor
+    source: series_observations
+    key: {series_id: "FRED:ICSA"}
+    condition: pct_change_above
+    lookback: 4
+    threshold_pct: 15
+
+  - id: on_rrp_depletion
+    description: "Fed ON RRP facility usage below $50bn -- reserve-drain / plumbing-stress watch"
+    category: liquidity
+    source: series_observations
+    key: {series_id: "FRED:RRPONTSYD"}
+    condition: level_below
+    threshold: 50
+
+  - id: fed_balance_sheet_qt_acceleration
+    description: "Fed total assets (WALCL) down >$40bn over 4 weeks -- QT pace pickup"
+    category: liquidity
+    source: series_observations
+    key: {series_id: "FRED:WALCL"}
+    condition: change_below
+    lookback: 4
+    threshold: -40000
+
+  - id: crude_stock_draw_large
+    description: "Weekly crude stocks (excl. SPR) draw >5M bbl week-over-week -- tighter physical balance"
+    category: commodities
+    source: series_observations
+    key: {series_id: "EIA:WCESTUS1"}
+    condition: change_below
+    lookback: 1
+    threshold: -5000
+
+  - id: crude_stock_build_large
+    description: "Weekly crude stocks (excl. SPR) build >5M bbl week-over-week -- looser physical balance"
+    category: commodities
+    source: series_observations
+    key: {series_id: "EIA:WCESTUS1"}
+    condition: change_above
+    lookback: 1
+    threshold: 5000
+
+  - id: btc_etf_outflow_extreme
+    description: "BTC spot ETF complex sees >$300m single-day net outflow"
+    category: crypto
+    source: crypto_flows
+    key: {metric: etf_flow, entity: "BTC:TOTAL"}
+    condition: level_below
+    threshold: -300
+
+  - id: btc_etf_inflow_extreme
+    description: "BTC spot ETF complex sees >$300m single-day net inflow"
+    category: crypto
+    source: crypto_flows
+    key: {metric: etf_flow, entity: "BTC:TOTAL"}
+    condition: level_above
+    threshold: 300
+
+  - id: stablecoin_supply_contraction
+    description: "Aggregate stablecoin supply down >2% over 30 days -- crypto liquidity regime tightening"
+    category: crypto
+    source: crypto_flows
+    key: {metric: stablecoin_supply, entity: total}
+    condition: pct_change_below
+    lookback: 30
+    threshold_pct: -2
+
+  - id: gold_new_high_zscore
+    description: "Gold (front-month future) is a 60-day z-score extreme on the high side"
+    category: commodities
+    source: market_prices
+    key: {ticker: "GC=F", field: close}
+    condition: zscore_above
+    lookback: 60
+    threshold: 2.0
+
+  - id: dollar_index_zscore_extreme
+    description: "US Dollar Index is a 60-day z-score extreme (either direction, tracked on the high side here)"
+    category: fx
+    source: market_prices
+    key: {ticker: "DX-Y.NYB", field: close}
+    condition: zscore_above
+    threshold: 2.0
+    lookback: 60
+
+  - id: repo_rate_stress_zscore
+    description: "DVP overnight repo rate is a 20-day z-score extreme on the high side -- funding/plumbing stress watch (Sept-2019-style)"
+    category: liquidity
+    source: series_observations
+    key: {series_id: "OFR:REPO-DVP_AR_OO-P"}
+    condition: zscore_above
+    lookback: 20
+    threshold: 2.0
+
+  - id: auction_bid_to_cover_weak_10y
+    description: "10-Year note auction bid-to-cover ratio below 2.3 -- weak end-investor demand"
+    category: rates
+    source: series_observations
+    key: {series_id: "TREASURY:AUCTION:10-Year:bid_to_cover_ratio"}
+    condition: level_below
+    threshold: 2.3
+
+  - id: kalshi_fed_cut_odds_repriced
+    description: "Kalshi Fed Dec 2026 25bp-cut odds moved >=10pts in 5 days"
+    category: rates
+    source: market_prices
+    key: {ticker: "KALSHI:KXFEDDECISION-26DEC-C25", field: close}
+    condition: change_above
+    lookback: 5
+    threshold: 10
+
+  - id: kalshi_recession_odds_elevated
+    description: "Kalshi US-recession-2026 (NBER) market pricing >=40% probability"
+    category: macro
+    source: market_prices
+    key: {ticker: "KALSHI:KXRECSSNBER-26", field: close}
+    condition: level_above
+    threshold: 40
+
+  # Basket 1 -- broad indices: single-day move triggers (2%, lookback 1).
+
+  - id: gspc_move_up
+    description: "S&P 500 (^GSPC) up >2% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "^GSPC", field: close}
+    condition: pct_change_above
+    lookback: 1
+    threshold_pct: 2
+
+  - id: gspc_move_down
+    description: "S&P 500 (^GSPC) down >2% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "^GSPC", field: close}
+    condition: pct_change_below
+    lookback: 1
+    threshold_pct: -2
+
+  - id: ixic_move_up
+    description: "Nasdaq Composite (^IXIC) up >2% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "^IXIC", field: close}
+    condition: pct_change_above
+    lookback: 1
+    threshold_pct: 2
+
+  - id: ixic_move_down
+    description: "Nasdaq Composite (^IXIC) down >2% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "^IXIC", field: close}
+    condition: pct_change_below
+    lookback: 1
+    threshold_pct: -2
+
+  - id: dji_move_up
+    description: "Dow Jones Industrial Average (^DJI) up >2% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "^DJI", field: close}
+    condition: pct_change_above
+    lookback: 1
+    threshold_pct: 2
+
+  - id: dji_move_down
+    description: "Dow Jones Industrial Average (^DJI) down >2% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "^DJI", field: close}
+    condition: pct_change_below
+    lookback: 1
+    threshold_pct: -2
+
+  - id: rut_move_up
+    description: "Russell 2000 (^RUT) up >2% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "^RUT", field: close}
+    condition: pct_change_above
+    lookback: 1
+    threshold_pct: 2
+
+  - id: rut_move_down
+    description: "Russell 2000 (^RUT) down >2% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "^RUT", field: close}
+    condition: pct_change_below
+    lookback: 1
+    threshold_pct: -2
+
+  # Basket 1 -- sector SPDRs: single-day move triggers (3%, lookback 1).
+
+  - id: xle_move_up
+    description: "Energy sector (XLE) up >3% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "XLE", field: close}
+    condition: pct_change_above
+    lookback: 1
+    threshold_pct: 3
+
+  - id: xle_move_down
+    description: "Energy sector (XLE) down >3% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "XLE", field: close}
+    condition: pct_change_below
+    lookback: 1
+    threshold_pct: -3
+
+  - id: xlf_move_up
+    description: "Financials sector (XLF) up >3% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "XLF", field: close}
+    condition: pct_change_above
+    lookback: 1
+    threshold_pct: 3
+
+  - id: xlf_move_down
+    description: "Financials sector (XLF) down >3% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "XLF", field: close}
+    condition: pct_change_below
+    lookback: 1
+    threshold_pct: -3
+
+  - id: xlk_move_up
+    description: "Technology sector (XLK) up >3% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "XLK", field: close}
+    condition: pct_change_above
+    lookback: 1
+    threshold_pct: 3
+
+  - id: xlk_move_down
+    description: "Technology sector (XLK) down >3% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "XLK", field: close}
+    condition: pct_change_below
+    lookback: 1
+    threshold_pct: -3
+
+  - id: xlv_move_up
+    description: "Health Care sector (XLV) up >3% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "XLV", field: close}
+    condition: pct_change_above
+    lookback: 1
+    threshold_pct: 3
+
+  - id: xlv_move_down
+    description: "Health Care sector (XLV) down >3% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "XLV", field: close}
+    condition: pct_change_below
+    lookback: 1
+    threshold_pct: -3
+
+  - id: xli_move_up
+    description: "Industrials sector (XLI) up >3% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "XLI", field: close}
+    condition: pct_change_above
+    lookback: 1
+    threshold_pct: 3
+
+  - id: xli_move_down
+    description: "Industrials sector (XLI) down >3% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "XLI", field: close}
+    condition: pct_change_below
+    lookback: 1
+    threshold_pct: -3
+
+  - id: xly_move_up
+    description: "Consumer Discretionary sector (XLY) up >3% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "XLY", field: close}
+    condition: pct_change_above
+    lookback: 1
+    threshold_pct: 3
+
+  - id: xly_move_down
+    description: "Consumer Discretionary sector (XLY) down >3% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "XLY", field: close}
+    condition: pct_change_below
+    lookback: 1
+    threshold_pct: -3
+
+  - id: xlp_move_up
+    description: "Consumer Staples sector (XLP) up >3% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "XLP", field: close}
+    condition: pct_change_above
+    lookback: 1
+    threshold_pct: 3
+
+  - id: xlp_move_down
+    description: "Consumer Staples sector (XLP) down >3% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "XLP", field: close}
+    condition: pct_change_below
+    lookback: 1
+    threshold_pct: -3
+
+  - id: xlu_move_up
+    description: "Utilities sector (XLU) up >3% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "XLU", field: close}
+    condition: pct_change_above
+    lookback: 1
+    threshold_pct: 3
+
+  - id: xlu_move_down
+    description: "Utilities sector (XLU) down >3% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "XLU", field: close}
+    condition: pct_change_below
+    lookback: 1
+    threshold_pct: -3
+
+  - id: xlb_move_up
+    description: "Materials sector (XLB) up >3% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "XLB", field: close}
+    condition: pct_change_above
+    lookback: 1
+    threshold_pct: 3
+
+  - id: xlb_move_down
+    description: "Materials sector (XLB) down >3% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "XLB", field: close}
+    condition: pct_change_below
+    lookback: 1
+    threshold_pct: -3
+
+  - id: xlre_move_up
+    description: "Real Estate sector (XLRE) up >3% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "XLRE", field: close}
+    condition: pct_change_above
+    lookback: 1
+    threshold_pct: 3
+
+  - id: xlre_move_down
+    description: "Real Estate sector (XLRE) down >3% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "XLRE", field: close}
+    condition: pct_change_below
+    lookback: 1
+    threshold_pct: -3
+
+  - id: xlc_move_up
+    description: "Communication Services sector (XLC) up >3% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "XLC", field: close}
+    condition: pct_change_above
+    lookback: 1
+    threshold_pct: 3
+
+  - id: xlc_move_down
+    description: "Communication Services sector (XLC) down >3% on the day"
+    category: equities
+    source: market_prices
+    key: {ticker: "XLC", field: close}
+    condition: pct_change_below
+    lookback: 1
+    threshold_pct: -3
+
+  # Basket 1 -- mega-cap watchlist: single-day move triggers (5%, lookback 1).
+
+  - id: aapl_move_up
+    description: "Apple (AAPL) up >5% on the day"
+    category: equities_megacap
+    source: market_prices
+    key: {ticker: "AAPL", field: close}
+    condition: pct_change_above
+    lookback: 1
+    threshold_pct: 5
+
+  - id: aapl_move_down
+    description: "Apple (AAPL) down >5% on the day"
+    category: equities_megacap
+    source: market_prices
+    key: {ticker: "AAPL", field: close}
+    condition: pct_change_below
+    lookback: 1
+    threshold_pct: -5
+
+  - id: msft_move_up
+    description: "Microsoft (MSFT) up >5% on the day"
+    category: equities_megacap
+    source: market_prices
+    key: {ticker: "MSFT", field: close}
+    condition: pct_change_above
+    lookback: 1
+    threshold_pct: 5
+
+  - id: msft_move_down
+    description: "Microsoft (MSFT) down >5% on the day"
+    category: equities_megacap
+    source: market_prices
+    key: {ticker: "MSFT", field: close}
+    condition: pct_change_below
+    lookback: 1
+    threshold_pct: -5
+
+  - id: nvda_move_up
+    description: "Nvidia (NVDA) up >5% on the day"
+    category: equities_megacap
+    source: market_prices
+    key: {ticker: "NVDA", field: close}
+    condition: pct_change_above
+    lookback: 1
+    threshold_pct: 5
+
+  - id: nvda_move_down
+    description: "Nvidia (NVDA) down >5% on the day"
+    category: equities_megacap
+    source: market_prices
+    key: {ticker: "NVDA", field: close}
+    condition: pct_change_below
+    lookback: 1
+    threshold_pct: -5
+
+  - id: googl_move_up
+    description: "Alphabet (GOOGL) up >5% on the day"
+    category: equities_megacap
+    source: market_prices
+    key: {ticker: "GOOGL", field: close}
+    condition: pct_change_above
+    lookback: 1
+    threshold_pct: 5
+
+  - id: googl_move_down
+    description: "Alphabet (GOOGL) down >5% on the day"
+    category: equities_megacap
+    source: market_prices
+    key: {ticker: "GOOGL", field: close}
+    condition: pct_change_below
+    lookback: 1
+    threshold_pct: -5
+
+  - id: amzn_move_up
+    description: "Amazon (AMZN) up >5% on the day"
+    category: equities_megacap
+    source: market_prices
+    key: {ticker: "AMZN", field: close}
+    condition: pct_change_above
+    lookback: 1
+    threshold_pct: 5
+
+  - id: amzn_move_down
+    description: "Amazon (AMZN) down >5% on the day"
+    category: equities_megacap
+    source: market_prices
+    key: {ticker: "AMZN", field: close}
+    condition: pct_change_below
+    lookback: 1
+    threshold_pct: -5
+
+  - id: meta_move_up
+    description: "Meta Platforms (META) up >5% on the day"
+    category: equities_megacap
+    source: market_prices
+    key: {ticker: "META", field: close}
+    condition: pct_change_above
+    lookback: 1
+    threshold_pct: 5
+
+  - id: meta_move_down
+    description: "Meta Platforms (META) down >5% on the day"
+    category: equities_megacap
+    source: market_prices
+    key: {ticker: "META", field: close}
+    condition: pct_change_below
+    lookback: 1
+    threshold_pct: -5

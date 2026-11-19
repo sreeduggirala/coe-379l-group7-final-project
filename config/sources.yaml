@@ -1,0 +1,308 @@
+# Registry of Tier-1 (free) sources for the Week-1 pipeline.
+# See build spec §9 "Priority Build Order" for the tiering this follows.
+
+fred:
+  # series_id: short label, purely for humans reading this file
+  series:
+    DGS2: "2Y Treasury yield"
+    DGS10: "10Y Treasury yield"
+    DGS30: "30Y Treasury yield"
+    T10Y2Y: "10Y-2Y spread"
+    T10Y3M: "10Y-3M spread"
+    DFF: "Fed funds effective rate"
+    SOFR: "Secured Overnight Financing Rate"
+    WALCL: "Fed total assets (H.4.1 balance sheet)"
+    RRPONTSYD: "Fed overnight reverse repo (ON RRP) volume"
+    CPIAUCSL: "CPI, all items (SA)"
+    CPILFESL: "Core CPI (SA)"
+    PCEPI: "PCE price index"
+    PCEPILFE: "Core PCE price index"
+    UNRATE: "Unemployment rate"
+    PAYEMS: "Nonfarm payrolls"
+    ICSA: "Initial jobless claims"
+    M2SL: "M2 money supply"
+    BAMLH0A0HYM2: "ICE BofA US High Yield OAS"
+    BAMLC0A0CM: "ICE BofA US Corporate (IG) OAS"
+    DTWEXBGS: "Broad trade-weighted dollar index"
+    VIXCLS: "CBOE VIX (FRED daily close)"
+    GDPC1: "Real GDP"
+    GDPNOW: "Atlanta Fed GDPNow nowcast"
+    STICKCPIM157SFRBATL: "Atlanta Fed sticky-price CPI"
+    MEDCPIM159SFRBCLE: "Cleveland Fed median CPI"
+    INDPRO: "Industrial production index"
+    HOUST: "Housing starts"
+    RSAFS: "Retail sales"
+    UMCSENT: "U. Michigan consumer sentiment"
+    MORTGAGE30US: "30Y fixed mortgage rate"
+    SP500: "S&P 500 daily close (S&P/Dow Jones licensing caps this to the trailing 10y)"
+
+treasury_fiscal:
+  endpoints:
+    auctions_query: "/v1/accounting/od/auctions_query"
+    debt_to_penny: "/v1/accounting/od/debt_to_penny"
+
+bls:
+  series:
+    CUUR0000SA0: "CPI-U, all items (NSA)"
+    CUUR0000SA0L1E: "CPI-U, all items less food & energy (NSA)"
+    CES0000000001: "Total nonfarm employment"
+    LNS14000000: "Unemployment rate (BLS raw)"
+    JTS000000000000000JOL: "JOLTS job openings level, total nonfarm"
+
+eia:
+  # v2 API. The /v2/seriesid/{id} legacy shortcut 404s for every series
+  # tried (route resolves, but doesn't actually serve v1-style IDs) --
+  # verified live 2026-08-05 with a real key. Use route + facets[series]
+  # instead, confirmed working the same day.
+  series:
+    WCESTUS1:
+      route: "petroleum/stoc/wstk"
+      label: "Weekly U.S. ending crude oil stocks (excl. SPR)"
+    WCSSTUS1:
+      route: "petroleum/stoc/wstk"
+      label: "Weekly U.S. ending crude oil stocks in SPR"
+    WCRFPUS2:
+      route: "petroleum/sum/sndw"
+      label: "Weekly U.S. crude oil field production"
+    NW2_EPG0_SWO_R48_BCF:
+      route: "natural-gas/stor/wkly"
+      label: "Weekly Lower 48 natural gas storage"
+    WGTSTUS1:
+      route: "petroleum/stoc/wstk"
+      label: "U.S. ending stocks of total gasoline"
+    WDISTUS1:
+      route: "petroleum/stoc/wstk"
+      label: "U.S. ending stocks of distillate fuel oil"
+    WPULEUS3:
+      route: "petroleum/pnp/wiup"
+      label: "U.S. percent utilization of refinery operable capacity"
+    E_ERTRR0_XR0_NUS_C:
+      route: "petroleum/crd/drill"
+      label: "U.S. crude oil and natural gas rotary rigs in operation (count)"
+      # This route only supports monthly/annual frequency (verified live
+      # 2026-08-06 -- "weekly" 400s) -- eia.py's fetch_series/fetch_all_configured
+      # take a per-series frequency override for exactly this case.
+      frequency: monthly
+
+cftc:
+  # Socrata resource IDs on publicreporting.cftc.gov, verified live 2026-08-05.
+  reports:
+    legacy_futures_only: "6dca-aqww"
+    disaggregated_futures_only: "72hh-3qpy"
+    tff_futures_and_options: "yw9f-hn96"
+  # Markets to track per report (CFTC "market_and_exchange_names" prefixes,
+  # verified live against publicreporting.cftc.gov 2026-08-05 -- contract
+  # naming differs from what you'd guess, e.g. Treasuries are "UST 10Y NOTE"
+  # not "10-Year U.S. Treasury Notes", and the dollar index is "USD INDEX").
+  markets:
+    - "WTI-PHYSICAL"
+    - "GOLD -"
+    - "SILVER"
+    - "COPPER- #1"
+    - "S&P 500 Consolidated"
+    - "NASDAQ-100 Consolidated"
+    - "USD INDEX"
+    - "EURO FX -"
+    - "JAPANESE YEN -"
+    - "UST 10Y NOTE"
+    - "UST 2Y NOTE"
+    - "UST BOND"
+    - "NAT GAS NYME"
+    - "PLATINUM"
+    - "PALLADIUM"
+    - "CORN"
+    - "WHEAT"
+    - "SOYBEANS"
+
+market_prices:
+  # yfinance tickers, one row per day.
+  tickers:
+    "^GSPC": "S&P 500 index"
+    "^IXIC": "Nasdaq Composite"
+    "^DJI": "Dow Jones Industrial Average"
+    "^VIX": "CBOE VIX"
+    "^TNX": "10Y Treasury yield (CBOE quote)"
+    CL=F: "WTI crude front-month future"
+    GC=F: "Gold front-month future"
+    HG=F: "Copper front-month future"
+    NG=F: "Henry Hub natgas front-month future"
+    "DX-Y.NYB": "US Dollar Index"
+    EURUSD=X: "EUR/USD"
+    USDJPY=X: "USD/JPY"
+    GBPUSD=X: "GBP/USD"
+    USDCNH=X: "USD/CNH"
+    BTC-USD: "Bitcoin"
+    ETH-USD: "Ethereum"
+    TLT: "iShares 20+Y Treasury Bond ETF"
+    HYG: "iShares High Yield Corporate Bond ETF"
+    LQD: "iShares IG Corporate Bond ETF"
+    XLE: "Energy sector SPDR"
+    XLF: "Financials sector SPDR"
+    XLK: "Technology sector SPDR"
+    XLV: "Health Care sector SPDR"
+    XLI: "Industrials sector SPDR"
+    XLY: "Consumer Discretionary sector SPDR"
+    XLP: "Consumer Staples sector SPDR"
+    XLU: "Utilities sector SPDR"
+    XLB: "Materials sector SPDR"
+    XLRE: "Real Estate sector SPDR"
+    XLC: "Communication Services sector SPDR"
+    "^RUT": "Russell 2000 index (small-cap breadth; FRED's own Russell/Wilshire series were discontinued Oct-2019/Jun-2024)"
+    AAPL: "Apple (mega-cap watchlist)"
+    MSFT: "Microsoft (mega-cap watchlist)"
+    NVDA: "Nvidia (mega-cap watchlist)"
+    GOOGL: "Alphabet (mega-cap watchlist)"
+    AMZN: "Amazon (mega-cap watchlist)"
+    META: "Meta Platforms (mega-cap watchlist)"
+    PL=F: "Platinum front-month future"
+    PA=F: "Palladium front-month future"
+    ZC=F: "Corn front-month future"
+    ZW=F: "Wheat front-month future"
+    ZS=F: "Soybeans front-month future"
+    RB=F: "RBOB gasoline front-month future"
+    HO=F: "Heating oil front-month future"
+
+market_movers:
+  # Not a fixed ticker list like market_prices above -- a different set of
+  # names every day. ingest/market_movers.py calls yfinance's live screener
+  # (yfinance.screen, confirmed working in the installed yfinance==1.5.2,
+  # predefined 'day_gainers'/'day_losers' bodies) rather than reading tickers
+  # from here; top_n is the only knob.
+  top_n: 5
+
+gpr:
+  # Caldara & Iacoviello Geopolitical Risk Index -- free, no key, single
+  # fixed-URL Excel file, updated monthly (~10th). Verified live 2026-08-06
+  # (HTTP 200, last-modified within the week). Country-level sub-indices
+  # (~45 countries) are in the same file but out of scope for now -- only
+  # the 3 headline columns (overall/threats/acts) are ingested.
+  url: "https://www.matteoiacoviello.com/gpr_files/data_gpr_export.xls"
+
+federal_register:
+  # federalregister.gov/api/v1 -- free, no key, real-time. Verified live
+  # 2026-08-06 (agency+term filtering confirmed against real Treasury/OFAC
+  # notices). Agencies + terms combine (AND) to keep volume manageable --
+  # thousands of documents/day are published across all agencies. Agency
+  # slugs come from /api/v1/agencies.json, NOT the obvious human-readable
+  # guess -- e.g. USTR is "trade-representative-office-of-united-states",
+  # not "office-of-united-states-trade-representative" (verified live
+  # 2026-08-06, a naive guess 404s/"invalid value"s).
+  agencies:
+    - "treasury-department"
+    - "foreign-assets-control-office"
+    - "trade-representative-office-of-united-states"
+    - "federal-reserve-system"
+    - "securities-and-exchange-commission"
+    - "commodity-futures-trading-commission"
+    - "industry-and-security-bureau"
+  terms:
+    - "sanctions"
+    - "tariff"
+    - "Section 301"
+    - "export control"
+    - "debt limit"
+
+congress:
+  # api.congress.gov -- free but requires a registered key (api.data.gov/sign-up),
+  # unlike Federal Register/GPR above. Skipped with a warning if
+  # CONGRESS_API_KEY is unset (same graceful-degradation pattern as
+  # databento). policy_areas is an allowlist -- Congress.gov's own 32
+  # policyArea values are broad, this keeps only the macro-relevant ones.
+  policy_areas:
+    - "Economics and Public Finance"
+    - "Finance and Financial Sector"
+    - "Taxation"
+    - "Foreign Trade and International Finance"
+  max_bills_checked_per_run: 50
+
+ofac_sanctions:
+  # OFAC delta-only feed (new SDN additions since the list's last update) --
+  # free, no key, but needs a browser User-Agent or requests are blocked.
+  # Verified live 2026-08-06: HTTP 200 (empty body that day -- no new
+  # additions, not a broken endpoint); sibling sdn.csv confirms the
+  # classic 12-column, no-header, "-0-"-for-null OFAC SDN CSV schema.
+  url: "https://sanctionslistservice.ofac.treas.gov/api/download/sdn_new.csv"
+
+kalshi:
+  # Public trade API v2, no auth required for market-data reads (confirmed
+  # against docs.kalshi.com 2026-08-06: "no authentication headers are
+  # required" for market-data endpoints). Markets are human-curated -- add
+  # a line per event you want tracked, and prune it once the market settles
+  # (nothing here detects settlement automatically). Daily candles land in
+  # market_prices as "KALSHI:<market_ticker>" on a 0-100 scale (probability
+  # in percentage points).
+  #
+  # Both markets below are live-verified 2026-08-06 (GET .../markets?series_ticker=...)
+  # and confirmed pulling real daily rows via `uv run scripts/run_snapshot.py
+  # --only kalshi`. See ingest/kalshi.py's docstring for why KALSHI_BASE is
+  # api.elections.kalshi.com rather than the officially-documented
+  # external-api.kalshi.com. Fed meeting markets roll off every ~6 weeks:
+  # KXFEDDECISION-26DEC-C25 is "cut 25bps at the Dec 2026 meeting" -- swap in
+  # the next live meeting's ticker (e.g. KXFEDDECISION-27JAN-C25) once this
+  # one settles.
+  lookback_days: 30
+  markets:
+    "KXFEDDECISION-26DEC-C25":
+      series_ticker: "KXFEDDECISION"
+      label: "Fed Dec 2026 meeting: cut 25bps"
+      category: rates
+    "KXRECSSNBER-26":
+      series_ticker: "KXRECSSNBER"
+      label: "US recession declared in 2026 (NBER)"
+      category: macro
+
+crypto:
+  coingecko_ids:
+    - bitcoin
+    - ethereum
+  farside:
+    btc_url: "https://farside.co.uk/btc/"
+    eth_url: "https://farside.co.uk/eth/"
+
+databento:
+  # CME futures via GLBX.MDP3, daily OHLCV bars on continuous front-month
+  # contracts (calendar roll, symbol format "<root>.c.0"). Requires a paid
+  # Databento subscription + DATABENTO_API_KEY. Verified against the
+  # installed databento-python client source 2026-08-05 (get_range schema
+  # options, OHLCVMsg fields, to_df() symbol-mapping behavior) but NOT
+  # live-tested end-to-end -- no API key available in this environment.
+  dataset: "GLBX.MDP3"
+  schema: "ohlcv-1d"
+  symbols:
+    ES.c.0: "E-mini S&P 500 futures (front month, continuous)"
+    NQ.c.0: "E-mini Nasdaq-100 futures (front month, continuous)"
+    ZN.c.0: "10-Year T-Note futures (front month, continuous)"
+    ZB.c.0: "T-Bond futures (front month, continuous)"
+    ZT.c.0: "2-Year T-Note futures (front month, continuous)"
+    ZQ.c.0: "30-Day Fed Funds futures (front month, continuous) -- market-implied Fed path"
+    CL.c.0: "WTI crude futures (front month, continuous)"
+    GC.c.0: "Gold futures (front month, continuous)"
+    HG.c.0: "Copper futures (front month, continuous)"
+
+ofr_dealer:
+  # Office of Financial Research Short-Term Funding Monitor API -- free,
+  # no key, verified live 2026-08-05 (https://data.financialresearch.gov/v1).
+  # NY Fed Primary Dealer Statistics financing series (repo/reverse-repo
+  # totals, mnemonic suffix -A) went stale after the 2022 FR2004 form
+  # revision -- excluded here. Only fails-to-deliver/receive and the daily
+  # repo-market rate/volume series (suffix -P) are current.
+  series:
+    REPO-DVP_AR_OO-P: "DVP bilateral overnight repo rate (average)"
+    REPO-GCF_AR_OO-P: "GCF overnight repo rate (average)"
+    REPO-DVP_TV_TOT-P: "DVP total repo transaction volume"
+    NYPD-PD_AFtD_TOT-A: "Primary dealer aggregate fails-to-deliver (all securities)"
+    NYPD-PD_AFtR_TOT-A: "Primary dealer aggregate fails-to-receive (all securities)"
+
+fed_scrapes:
+  nyfed_acm_term_premium:
+    url: "https://www.newyorkfed.org/medialibrary/media/research/data_indicators/ACMTermPremium.xls"
+
+rss_wires:
+  # feeds.a.dj.com/rss/RSSMarketsMain.xml returns 200 but serves stale
+  # (Jan 2025) content -- feeds.content.dowjones.io is the live replacement,
+  # verified 2026-08-05.
+  feeds:
+    wsj_markets: "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain"
+    cnbc_top: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114"
+    marketwatch_top: "https://feeds.content.dowjones.io/public/rss/mw_topstories"
+    ft_alphaville: "https://www.ft.com/alphaville?format=rss"
