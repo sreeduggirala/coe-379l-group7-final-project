@@ -12,11 +12,11 @@ echo '<CheckerRequest JSON>' | .lake/build/bin/aipm-check
 
 | File | Contents |
 |---|---|
-| `Aipm/Types.lean` | Data types mirroring `src/aipm/models.py`. Derived JSON gives the wire format directly. `Config.assets` is serialized as `"universe"` because `universe` is a Lean keyword. |
-| `Aipm/Allocation.lean` | `ValidAlloc` (the specification, a `Prop`) and `allocReasons` (the executable checker) |
-| `Aipm/Freshness.lean` | `Fresh` (the specification) and `freshReasons` (the checker). Fails closed: a class with no configured limit counts as stale. |
+| `Aipm/Types.lean` | Data types mirroring `src/aipm/models.py`. Derived JSON gives the wire format directly. `Config.assets` (the universe tickers) is serialized as `"universe"` because `universe` is a Lean keyword. |
+| `Aipm/Allocation.lean` | `ValidAlloc` (the specification, a `Prop`) and `allocReasons` (the executable checker). Rules: known asset, no duplicates, 0 ≤ weight ≤ 100%, total ≤ 100%. No position or asset-class caps (see `docs/PLAN.md`). |
+| `Aipm/Freshness.lean` | `Fresh` (the specification) and `freshReasons` (the checker). Rules: required keys present, every held asset priced, no future timestamps, every input within its age limit, every citation in the snapshot. Fails closed: a class with no configured limit counts as stale. |
 | `Aipm/Workflow.lean` | `checkAll`, the state machine `step`, `Reachable`, and `run` (the fold with a trace). `run_fst` proves the executable's final state equals `step` folded over the events. |
-| `Aipm/Tests.lean` | `#guard` unit checks for every rejection reason and the accept edge cases (100% cash, exactly 10,000 bps, input exactly at its age limit) |
+| `Aipm/Tests.lean` | `#guard` unit checks covering every rejection reason and the accept edge cases (100% cash, exactly 10,000 bps, 100% in one asset, input exactly at its age limit, an unheld asset with no price) |
 | `Main.lean` | The `aipm-check` executable: request JSON on stdin, response JSON on stdout. Exits with 2 if the request can't be parsed. |
 
 ## Design notes

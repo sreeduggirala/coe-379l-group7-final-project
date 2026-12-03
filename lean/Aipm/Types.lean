@@ -24,6 +24,7 @@ inductive Reason where
   | NegativeWeight      -- bps < 0
   | WeightOver100       -- one weight > total_bps
   | TotalOver100        -- sum of weights > total_bps
+  | UnpricedAsset       -- a held asset has no price input in the snapshot
   | UnknownEvidence     -- cited input_id not in the snapshot
   | StaleEvidence       -- a cited (non-required) input is stale
   | MalformedCandidate  -- model output failed to parse (sent by Python as `fail`)
@@ -92,8 +93,8 @@ instance : FromJson Config where
 
 instance : ToJson Config where
   toJson c := Json.mkObj
-    [("universe", toJson c.assets), ("total_bps", toJson c.total_bps),
-     ("limits", toJson c.limits), ("required_keys", toJson c.required_keys)]
+    [("universe", toJson c.assets), ("total_bps", toJson c.total_bps), ("limits", toJson c.limits),
+     ("required_keys", toJson c.required_keys)]
 
 /-- Inputs to the state machine. The controller builds these; the model only
 ever supplies the `Candidate` inside `analyzed`/`publish`. -/
