@@ -23,4 +23,8 @@ uv run pytest
 |---|---|
 | `src/aipm/ingest/` | 18 data-source fetchers (yfinance, FRED, BLS, EIA, Treasury, CFTC, RSS, Federal Register, ...), each returning a DataFrame. `REGISTRY` maps each to its MCP server. |
 | `config/sources.yaml` | Which series, tickers, and feeds each fetcher pulls |
+| `config/portfolio.yaml` | Asset universe, freshness limits, required inputs (shared with the Lean checker) |
+| `src/aipm/models.py` | Data contracts: model output (`Candidate`), snapshot manifest, Lean checker request/response |
+| `schemas/` | JSON Schemas generated from `models.py` (`uv run python -m aipm.models`) |
+| `tests/fixtures/` | Worked contract examples, including the expected Lean checker output |
 | `docs/data_sources.md` | Known fragility of individual sources |

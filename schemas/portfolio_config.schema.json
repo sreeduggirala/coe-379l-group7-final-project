@@ -1,0 +1,48 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "freshness_days": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "propertyNames": {
+        "enum": [
+          "daily",
+          "news",
+          "weekly",
+          "monthly",
+          "quarterly",
+          "reference"
+        ]
+      },
+      "title": "Freshness Days",
+      "type": "object"
+    },
+    "required_keys": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Required Keys",
+      "type": "array"
+    },
+    "total_bps": {
+      "default": 10000,
+      "title": "Total Bps",
+      "type": "integer"
+    },
+    "universe": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Universe",
+      "type": "array"
+    }
+  },
+  "required": [
+    "universe",
+    "freshness_days",
+    "required_keys"
+  ],
+  "title": "PortfolioConfig",
+  "type": "object"
+}
