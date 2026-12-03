@@ -83,9 +83,25 @@ tests/               pytest (offline only)
 The source of truth is `src/aipm/models.py` (Pydantic) and `config/portfolio.yaml`. The generated JSON Schemas live in `schemas/`, and the worked examples in `tests/fixtures/` (regenerate them with `tests/fixtures/build_fixtures.py`).
 
 **`config/portfolio.yaml`**
-- `universe`: `SPY, QQQ, IWM, EFA, TLT, IEF, LQD, HYG, GLD`, with `CASH` implicit as `10000 − Σ`.
+- **Universe: 63 liquid US-listed assets in 9 groups.** Groups are labels for prompts and reports only; they impose **no caps**. The checker enforces the proposal's rules (0 ≤ each weight ≤ 100%, total ≤ 100%), and `CASH` is implicit (`10000 − Σ`). The mandate is long-only and unlevered, with no leveraged/inverse ETFs and no VIX products.
+
+  | Group | Assets |
+  |---|---|
+  | us_broad_equity | SPY QQQ IWM RSP |
+  | us_sectors | the 11 Select Sector SPDRs (XLK … XLC) |
+  | industries_themes | SMH (semis), IGV (software), KBE/KRE (banks), XBI, ITA, ITB, IYT, CIBR, ICLN, URA (uranium), REMX (rare earths), LIT, GDX, COPX, XOP, OIH |
+  | international_equity | EFA EEM FXI EWJ INDA EWZ |
+  | fixed_income | SHY IEF TLT TIP LQD HYG EMB |
+  | commodities | GLD SLV PPLT PALL CPER USO UNG DBA DBC |
+  | crypto | IBIT ETHA (spot BTC/ETH) |
+  | single_stocks | AAPL MSFT NVDA GOOGL AMZN META |
+  | currency | UUP |
+
+  No position or asset-class caps: any cap value would be an arbitrary policy choice, and rejections it caused would be artifacts of that choice rather than real validity, freshness or integrity failures.
+
+  `market_prices.all_tickers()` fetches every universe asset automatically, so the universe is defined only in `portfolio.yaml`.
 - `freshness_days`: `daily: 4, news: 7, weekly: 10, monthly: 45, quarterly: 120, reference: 7`. Daily, news and monthly come from the proposal. Weekly and quarterly cover the CFTC/EIA/claims and GDP series. `reference` is for items that have no source timestamp (calendar, OFAC delta rows), whose `observed_at` is the snapshot's as-of time.
-- `required_keys`: `PRICE:<each universe ETF>`, `FRED:DGS10`, `FRED:DFF`, `FRED:CPIAUCSL`, `FRED:UNRATE`, `NEWS:FED`. Every Fed feed item shares the key `NEWS:FED`, so the requirement means "at least one fresh Fed headline". Other sources are optional evidence.
+- `required_keys`: `PRICE:SPY` (the benchmark), `FRED:DGS10`, `FRED:DFF`, `FRED:CPIAUCSL`, `FRED:UNRATE`, `NEWS:FED`. Every Fed feed item shares the key `NEWS:FED`, so the requirement means "at least one fresh Fed headline". In addition, **every asset with a nonzero weight must have a fresh price** (`UnpricedAsset`), so a missing quote for an ETF the portfolio doesn't hold doesn't block publication. Other sources are optional evidence.
 
 **Inputs: `key` vs `id`.** A `key` names a series (`PRICE:SPY`, `FRED:CPIAUCSL`). An `id` names one observation of it (`PRICE:SPY@2026-11-20`, `FRED:CPIAUCSL@2026-10`, `NEWS:FED:<hash>`). The model cites `id`s.
 
@@ -105,13 +121,13 @@ The source of truth is `src/aipm/models.py` (Pydantic) and `config/portfolio.yam
 - Extra fields are forbidden, so a reply containing `"state": "approved"` is malformed.
 
 **Checker I/O** (`aipm-check` stdin/stdout; all times are integer Unix seconds and limits are seconds):
-- Request: `{config: {universe, total_bps, limits: [{cls, max_age_s}], required_keys}, events: [...]}`.
+- Request: `{config: {universe: [tickers], total_bps, limits: [{cls, max_age_s}], required_keys}, events: [...]}`.
 - Events are externally tagged, which matches Lean's derived JSON: `{"collected":{"snapshot":S}}`, `{"analyzed":{"candidate":C}}`, `{"validate":{"now":t}}`, `{"publish":{"candidate":C,"snapshot":S,"now":t}}`, `{"fail":{"reason":R}}`.
-- The checker snapshot `S = {snapshot_id, inputs: [{id, key, cls, observed_at, sha256}]}` holds the latest observation of each required key plus every cited input (`CheckerSnapshot.from_manifest`). Lean requires all of them to be fresh. A cited id that is missing from the snapshot gives `UnknownEvidence`.
+- The checker snapshot `S = {snapshot_id, inputs: [{id, key, cls, observed_at, sha256}]}` holds the latest observation of each required key, the latest price of each held asset, and every cited input (`CheckerSnapshot.from_manifest`). Lean requires all of them to be fresh. A cited id that is missing from the snapshot gives `UnknownEvidence`.
 - Response: `{final_state, reasons[], trace: [{event, state, reasons[]}]}`. States are `collecting | analyzing | validating | approved | published | rejected`.
 - Python builds the normal event list. Failure injection builds tampered lists, for example a `publish` carrying an edited candidate. The expected outputs for both fixture requests are in `tests/fixtures/expected.json`.
 
-**Rejection reasons** (`Reason`, one enum shared by Lean and Python): `MissingInput, StaleInput, FutureTimestamp, UnknownAsset, DuplicateAsset, NegativeWeight, WeightOver100, TotalOver100, UnknownEvidence, StaleEvidence, MalformedCandidate, CandidateChanged, SnapshotChanged, ExpiredAtPublish, InvalidTransition`.
+**Rejection reasons** (`Reason`, one enum shared by Lean and Python): `MissingInput, StaleInput, FutureTimestamp, UnknownAsset, DuplicateAsset, NegativeWeight, WeightOver100, TotalOver100, UnpricedAsset, UnknownEvidence, StaleEvidence, MalformedCandidate, CandidateChanged, SnapshotChanged, ExpiredAtPublish, InvalidTransition`.
 
 ---
 

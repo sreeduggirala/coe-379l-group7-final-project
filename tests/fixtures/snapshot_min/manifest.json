@@ -38,6 +38,296 @@
       "period": null
     },
     {
+      "id": "PRICE:RSP@2026-11-20",
+      "key": "PRICE:RSP",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/RSP/history",
+      "sha256": "96f8394b468f2caad341c0f585ce058185d6c751f2358461cb2c125180571585",
+      "period": null
+    },
+    {
+      "id": "PRICE:XLK@2026-11-20",
+      "key": "PRICE:XLK",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/XLK/history",
+      "sha256": "c36ffe52ed599be524c139fe6b7d42702b1f37a6e3218b0266276d9f3c409697",
+      "period": null
+    },
+    {
+      "id": "PRICE:XLF@2026-11-20",
+      "key": "PRICE:XLF",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/XLF/history",
+      "sha256": "acfb8df2f530ef5602613cdd81aec49aca7a15d02dba4c3a7c8d96edbac4f25c",
+      "period": null
+    },
+    {
+      "id": "PRICE:XLE@2026-11-20",
+      "key": "PRICE:XLE",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/XLE/history",
+      "sha256": "0afaba8942882b612046298677d47c2e26d3198f4eb1785e9cc43a65338d4ecd",
+      "period": null
+    },
+    {
+      "id": "PRICE:XLV@2026-11-20",
+      "key": "PRICE:XLV",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/XLV/history",
+      "sha256": "d5d77faec8e0099c73c814709077ac381e3d52594e912ad51b7c5f22bc62407d",
+      "period": null
+    },
+    {
+      "id": "PRICE:XLI@2026-11-20",
+      "key": "PRICE:XLI",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/XLI/history",
+      "sha256": "9b5a34d4dc21c62bf6ba5ed8857fd972a128e27f1e61a9d2894153594803a5f7",
+      "period": null
+    },
+    {
+      "id": "PRICE:XLY@2026-11-20",
+      "key": "PRICE:XLY",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/XLY/history",
+      "sha256": "2b66090b7ea1c1142d7ad91e0c1b873d957c643f21dca7cc356012b2525f4199",
+      "period": null
+    },
+    {
+      "id": "PRICE:XLP@2026-11-20",
+      "key": "PRICE:XLP",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/XLP/history",
+      "sha256": "b1f3e6afb8cf3b9d1b6784bc65f340981e83616b9b56f10ee59929042b07c4fe",
+      "period": null
+    },
+    {
+      "id": "PRICE:XLU@2026-11-20",
+      "key": "PRICE:XLU",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/XLU/history",
+      "sha256": "20afc4eed1da23a54af33903a85e80b5880f62c72c77619a07067484b037aee2",
+      "period": null
+    },
+    {
+      "id": "PRICE:XLB@2026-11-20",
+      "key": "PRICE:XLB",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/XLB/history",
+      "sha256": "e85d5911632064a58a0eff17f7b64141c322fa1337c78ad491c2eda0e146d70c",
+      "period": null
+    },
+    {
+      "id": "PRICE:XLRE@2026-11-20",
+      "key": "PRICE:XLRE",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/XLRE/history",
+      "sha256": "a7a0092573440023d27ada70305fa14c9f38b990099e3ffd7d30a3754b8dad39",
+      "period": null
+    },
+    {
+      "id": "PRICE:XLC@2026-11-20",
+      "key": "PRICE:XLC",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/XLC/history",
+      "sha256": "a1473474dc2cb78462faf112e97e5c2f0e1b454c284a1685966da3b3160b826d",
+      "period": null
+    },
+    {
+      "id": "PRICE:SMH@2026-11-20",
+      "key": "PRICE:SMH",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/SMH/history",
+      "sha256": "35cced278720387acaffae742fa6917ca2664afe27b7ac8fa21ad1902edf4fc0",
+      "period": null
+    },
+    {
+      "id": "PRICE:IGV@2026-11-20",
+      "key": "PRICE:IGV",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/IGV/history",
+      "sha256": "ffcc5d4aab70d2212a02b76b2acdd6467bd056da2a866b1032b94a79b0c1ffe6",
+      "period": null
+    },
+    {
+      "id": "PRICE:KBE@2026-11-20",
+      "key": "PRICE:KBE",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/KBE/history",
+      "sha256": "c931f76351dbc02100fd1ce9f38458c8f5a07b2ebe1dbd0c345b789b5dd22e46",
+      "period": null
+    },
+    {
+      "id": "PRICE:KRE@2026-11-20",
+      "key": "PRICE:KRE",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/KRE/history",
+      "sha256": "a96035d96694f20d839b4a50f3421164800bb15780e415a2d1e1a26cc359ed86",
+      "period": null
+    },
+    {
+      "id": "PRICE:XBI@2026-11-20",
+      "key": "PRICE:XBI",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/XBI/history",
+      "sha256": "24c6d02caae2f4aecf3a4730cdd6f905a146fc1a9cec5ed53b9a0505f1753eba",
+      "period": null
+    },
+    {
+      "id": "PRICE:ITA@2026-11-20",
+      "key": "PRICE:ITA",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/ITA/history",
+      "sha256": "92b3b54582709761a782be972425e8456f10b622a9eea6ff669147d843c80e09",
+      "period": null
+    },
+    {
+      "id": "PRICE:ITB@2026-11-20",
+      "key": "PRICE:ITB",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/ITB/history",
+      "sha256": "9426e9ab67dcd859be695818c691a20e58b9f7ce4733b053e973d808f99f4145",
+      "period": null
+    },
+    {
+      "id": "PRICE:IYT@2026-11-20",
+      "key": "PRICE:IYT",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/IYT/history",
+      "sha256": "3f3fe1e87a79de66561eaa886dc174da6964beeb80fdf7e0ee7fb9380a706815",
+      "period": null
+    },
+    {
+      "id": "PRICE:CIBR@2026-11-20",
+      "key": "PRICE:CIBR",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/CIBR/history",
+      "sha256": "79ea660e6259dc88f9415fb1757f5cbfff2451276311a5a734d863a8bcffc697",
+      "period": null
+    },
+    {
+      "id": "PRICE:ICLN@2026-11-20",
+      "key": "PRICE:ICLN",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/ICLN/history",
+      "sha256": "a7ad3a40ddeb4d4b09871314f8b817d4e19eaa5066d21b6fb8c5a9e6dc3f0ab2",
+      "period": null
+    },
+    {
+      "id": "PRICE:URA@2026-11-20",
+      "key": "PRICE:URA",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/URA/history",
+      "sha256": "185460f15561f5304074c99d4b5b0ba9a1fdfbc3ffd2be68e8f56681e9b94659",
+      "period": null
+    },
+    {
+      "id": "PRICE:REMX@2026-11-20",
+      "key": "PRICE:REMX",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/REMX/history",
+      "sha256": "5501b3b68f7a9eeddd5d387443b05324c7f4c653f33b92ef04dcea8571516a38",
+      "period": null
+    },
+    {
+      "id": "PRICE:LIT@2026-11-20",
+      "key": "PRICE:LIT",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/LIT/history",
+      "sha256": "5ef59c9df0fecb4d060c421ca8ec1a3b3965c0f03eb0bba127a53ff6c9c1ec9b",
+      "period": null
+    },
+    {
+      "id": "PRICE:GDX@2026-11-20",
+      "key": "PRICE:GDX",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/GDX/history",
+      "sha256": "d916a046b893598ca3790a573ed6aeeebc3def522271d56e298f2adf31bfe56b",
+      "period": null
+    },
+    {
+      "id": "PRICE:COPX@2026-11-20",
+      "key": "PRICE:COPX",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/COPX/history",
+      "sha256": "f8ba1a226ffd2e066707612b1efd8ea8c037bfc1988427a5c2777c4cacbcadb6",
+      "period": null
+    },
+    {
+      "id": "PRICE:XOP@2026-11-20",
+      "key": "PRICE:XOP",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/XOP/history",
+      "sha256": "7797236cf5b759b897a0e04578c1f2bda9f8dbd79d06f04aa120abe72533f76f",
+      "period": null
+    },
+    {
+      "id": "PRICE:OIH@2026-11-20",
+      "key": "PRICE:OIH",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/OIH/history",
+      "sha256": "966034650eca0ecc9f7d529f6a4ee1f99f51d564c5713327461dcdba27a91ce8",
+      "period": null
+    },
+    {
       "id": "PRICE:EFA@2026-11-20",
       "key": "PRICE:EFA",
       "cls": "daily",
@@ -45,6 +335,76 @@
       "source": "market_prices",
       "source_url": "https://finance.yahoo.com/quote/EFA/history",
       "sha256": "39f4a6a1f91f7af4715a12e0375f88f07fe12432dfc369326cfef73915bdb6ca",
+      "period": null
+    },
+    {
+      "id": "PRICE:EEM@2026-11-20",
+      "key": "PRICE:EEM",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/EEM/history",
+      "sha256": "7cdcf697cc935c9729b5f6bb621626bb17b0481d3644b1766183ec47dfdebf4b",
+      "period": null
+    },
+    {
+      "id": "PRICE:FXI@2026-11-20",
+      "key": "PRICE:FXI",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/FXI/history",
+      "sha256": "9bab7a3bc87cb84b6731559c792cb70d9cdd17a60735c173fe48821c7ca79af2",
+      "period": null
+    },
+    {
+      "id": "PRICE:EWJ@2026-11-20",
+      "key": "PRICE:EWJ",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/EWJ/history",
+      "sha256": "7a10b144ebdac4cef7132a2e6efed53510f2a2ad5abaeec850f3205eae94c1cf",
+      "period": null
+    },
+    {
+      "id": "PRICE:INDA@2026-11-20",
+      "key": "PRICE:INDA",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/INDA/history",
+      "sha256": "27abb5bd7fedac98d8df7c475542b0e8ae39a6a5fd47b9e8ec84e3f7bf62488b",
+      "period": null
+    },
+    {
+      "id": "PRICE:EWZ@2026-11-20",
+      "key": "PRICE:EWZ",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/EWZ/history",
+      "sha256": "2d522419dba4916d3f3788065a82dd0895e3ae6aae651cdc671f40639063cb1c",
+      "period": null
+    },
+    {
+      "id": "PRICE:SHY@2026-11-20",
+      "key": "PRICE:SHY",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/SHY/history",
+      "sha256": "21d6b5ca9ef40b5c20cca4d783cf6937caf1fce08902955814bc03351eb22132",
+      "period": null
+    },
+    {
+      "id": "PRICE:IEF@2026-11-20",
+      "key": "PRICE:IEF",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/IEF/history",
+      "sha256": "ea48581febff0f8d914a2b1e0b2ad36ed333f2a9281e53c60130f523ba39e1a7",
       "period": null
     },
     {
@@ -58,13 +418,13 @@
       "period": null
     },
     {
-      "id": "PRICE:IEF@2026-11-20",
-      "key": "PRICE:IEF",
+      "id": "PRICE:TIP@2026-11-20",
+      "key": "PRICE:TIP",
       "cls": "daily",
       "observed_at": "2026-11-20T21:00:00Z",
       "source": "market_prices",
-      "source_url": "https://finance.yahoo.com/quote/IEF/history",
-      "sha256": "ea48581febff0f8d914a2b1e0b2ad36ed333f2a9281e53c60130f523ba39e1a7",
+      "source_url": "https://finance.yahoo.com/quote/TIP/history",
+      "sha256": "9d545d1684540909a0281fb1f17f43980315566b444293fa5959c7458c891d1e",
       "period": null
     },
     {
@@ -88,6 +448,16 @@
       "period": null
     },
     {
+      "id": "PRICE:EMB@2026-11-20",
+      "key": "PRICE:EMB",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/EMB/history",
+      "sha256": "91d8de5b9abc01350b365421b6123b3a603e3804b8a360bc1010bfd92f8c792f",
+      "period": null
+    },
+    {
       "id": "PRICE:GLD@2026-11-20",
       "key": "PRICE:GLD",
       "cls": "daily",
@@ -95,6 +465,176 @@
       "source": "market_prices",
       "source_url": "https://finance.yahoo.com/quote/GLD/history",
       "sha256": "c608b1b27852469e5e665aaf34a0f5de37199038da28fea2008d13324d4a7b4b",
+      "period": null
+    },
+    {
+      "id": "PRICE:SLV@2026-11-20",
+      "key": "PRICE:SLV",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/SLV/history",
+      "sha256": "60de8dd7a7312d796573ea2418b1b180e82f47309008e2c2cfd5fb4453c567db",
+      "period": null
+    },
+    {
+      "id": "PRICE:PPLT@2026-11-20",
+      "key": "PRICE:PPLT",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/PPLT/history",
+      "sha256": "d1a938858569f6620a6b5c5a33338d366bd0a270e64584438a0ccea2b656f25d",
+      "period": null
+    },
+    {
+      "id": "PRICE:PALL@2026-11-20",
+      "key": "PRICE:PALL",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/PALL/history",
+      "sha256": "1b7d8fe06a3aa5d7d68d7314459cb1ea574ad5cfc9584944b9d12ee15a66c44f",
+      "period": null
+    },
+    {
+      "id": "PRICE:CPER@2026-11-20",
+      "key": "PRICE:CPER",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/CPER/history",
+      "sha256": "853c9445dba170edf0ebdea46325d916c26f08306163600a1305d0f7a5cd3bd1",
+      "period": null
+    },
+    {
+      "id": "PRICE:USO@2026-11-20",
+      "key": "PRICE:USO",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/USO/history",
+      "sha256": "8fa565e822d28bc75d04ea73d59ffdcd1745cc8abb59dc2c5713cbb6c21a1c10",
+      "period": null
+    },
+    {
+      "id": "PRICE:UNG@2026-11-20",
+      "key": "PRICE:UNG",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/UNG/history",
+      "sha256": "4ca8334e7524f3b317e740a29909403808169d20fa6e8d9936e91de29c8bc0cd",
+      "period": null
+    },
+    {
+      "id": "PRICE:DBA@2026-11-20",
+      "key": "PRICE:DBA",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/DBA/history",
+      "sha256": "cef0c0e1c96ff64876fda864a975aa6eab5bf7c0b0fea785ccacd309a34871a7",
+      "period": null
+    },
+    {
+      "id": "PRICE:DBC@2026-11-20",
+      "key": "PRICE:DBC",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/DBC/history",
+      "sha256": "87e929a053e284aea1e932007f5594d480e68bcd29a7240bb6d58f83d80bd963",
+      "period": null
+    },
+    {
+      "id": "PRICE:IBIT@2026-11-20",
+      "key": "PRICE:IBIT",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/IBIT/history",
+      "sha256": "f9d07df4784b4b415eabcab20f961bb91292a141b11520fe42366e223969d395",
+      "period": null
+    },
+    {
+      "id": "PRICE:ETHA@2026-11-20",
+      "key": "PRICE:ETHA",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/ETHA/history",
+      "sha256": "464e803a08e0844d50236e88b75f579d51f23534cc82cc752084dac602da5fd6",
+      "period": null
+    },
+    {
+      "id": "PRICE:AAPL@2026-11-20",
+      "key": "PRICE:AAPL",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/AAPL/history",
+      "sha256": "3f73f6e12cb44c992d30fde478480d15b74a8ffdcf50a1eea8e45134cd68f38e",
+      "period": null
+    },
+    {
+      "id": "PRICE:MSFT@2026-11-20",
+      "key": "PRICE:MSFT",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/MSFT/history",
+      "sha256": "0fc2106069865b8765b0d832157636ba91fc1d4d60d6c39edd4cec2c90bd23d2",
+      "period": null
+    },
+    {
+      "id": "PRICE:NVDA@2026-11-20",
+      "key": "PRICE:NVDA",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/NVDA/history",
+      "sha256": "7a936577f61d92704437ba6f58d0062004893c37e15813063e57bfe280950b84",
+      "period": null
+    },
+    {
+      "id": "PRICE:GOOGL@2026-11-20",
+      "key": "PRICE:GOOGL",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/GOOGL/history",
+      "sha256": "5e671de43fccc6c91960c16f5403beae85437c7f8e9e4efe984beee8a96b8a8e",
+      "period": null
+    },
+    {
+      "id": "PRICE:AMZN@2026-11-20",
+      "key": "PRICE:AMZN",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/AMZN/history",
+      "sha256": "0a7e52f8d4c83a1b4086c3a9b8fa8cf39340c341ef466c6f7d249906dc914d3f",
+      "period": null
+    },
+    {
+      "id": "PRICE:META@2026-11-20",
+      "key": "PRICE:META",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/META/history",
+      "sha256": "26a21d672ad5a3777e67d92f47e69ca9902c7cce0c1aa775c83c309c48bc7c5d",
+      "period": null
+    },
+    {
+      "id": "PRICE:UUP@2026-11-20",
+      "key": "PRICE:UUP",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/UUP/history",
+      "sha256": "99fd8123e1484b184663244ed04de38dfdd6a4979757b362b362374b0048e2fb",
       "period": null
     },
     {

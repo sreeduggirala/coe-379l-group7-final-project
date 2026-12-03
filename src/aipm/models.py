@@ -39,7 +39,7 @@ from pathlib import Path
 from typing import Literal, Union
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
 
 from aipm.config import REPO_ROOT
 
@@ -61,6 +61,7 @@ class Reason(str, Enum):
     NegativeWeight = "NegativeWeight"  # bps < 0
     WeightOver100 = "WeightOver100"  # one weight > total_bps
     TotalOver100 = "TotalOver100"  # sum of weights > total_bps
+    UnpricedAsset = "UnpricedAsset"  # a held asset has no price in the snapshot
     UnknownEvidence = "UnknownEvidence"  # cited input_id not in the snapshot
     StaleEvidence = "StaleEvidence"  # cited input is stale or future-dated
     MalformedCandidate = "MalformedCandidate"  # model output failed to parse
@@ -79,11 +80,36 @@ class _Strict(BaseModel):
 # --------------------------------------------------------------------------
 
 
+class AssetGroup(_Strict):
+    """An asset-class label for prompts and reports. Imposes no limits."""
+
+    assets: dict[str, str] = Field(description="ticker -> human-readable name")
+
+
 class PortfolioConfig(_Strict):
-    universe: list[str]
     total_bps: StrictInt = 10000
+    groups: dict[str, AssetGroup]
     freshness_days: dict[FreshnessClass, StrictInt]
     required_keys: list[str]
+
+    @model_validator(mode="after")
+    def _consistent(self) -> PortfolioConfig:
+        seen: dict[str, str] = {}
+        for gname, g in self.groups.items():
+            for t in g.assets:
+                if t == "CASH":
+                    raise ValueError("CASH is implicit; do not list it as an asset")
+                if t in seen:
+                    raise ValueError(f"{t} is in both {seen[t]} and {gname}")
+                seen[t] = gname
+        return self
+
+    @property
+    def universe(self) -> list[str]:
+        return [t for g in self.groups.values() for t in g.assets]
+
+    def group_of(self, ticker: str) -> str | None:
+        return next((n for n, g in self.groups.items() if ticker in g.assets), None)
 
 
 @lru_cache(maxsize=1)
@@ -211,17 +237,22 @@ class CheckerSnapshot(_Strict):
 
     @classmethod
     def from_manifest(
-        cls, manifest: SnapshotManifest, required_keys: list[str], cited_ids: list[str] = ()
+        cls, manifest: SnapshotManifest, required_keys: list[str], candidate: Candidate | None = None
     ) -> CheckerSnapshot:
-        """Latest observation of each required key, plus each cited input.
+        """Latest observation of each required key, the latest price of each
+        asset the candidate holds, and each input the candidate cites.
 
-        A cited id missing from the manifest is simply absent here, so Lean
-        reports it as UnknownEvidence. A required key with no observation is
-        likewise absent, and Lean reports MissingInput.
+        Anything missing from the manifest is simply absent here, and Lean
+        reports it (MissingInput, UnpricedAsset, or UnknownEvidence).
         """
         by_id = {m.id: m for m in manifest.inputs}
         chosen: dict[str, ManifestInput] = {}
-        for key in required_keys:
+        keys = list(required_keys)
+        cited_ids: list[str] = []
+        if candidate is not None:
+            keys += [f"PRICE:{w.asset}" for w in candidate.weights if w.bps > 0]
+            cited_ids = [e.input_id for e in candidate.evidence]
+        for key in keys:
             obs = [m for m in manifest.inputs if m.key == key]
             if obs:
                 latest = max(obs, key=lambda m: m.observed_at)

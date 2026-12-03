@@ -30,10 +30,19 @@ def fetch_ticker(ticker: str, period: str = "60d") -> pd.DataFrame:
     )
 
 
+def all_tickers() -> list[str]:
+    """Context tickers from sources.yaml plus every portfolio asset, deduplicated."""
+    from aipm.models import load_portfolio_config
+
+    context = list(load_sources()["market_prices"]["tickers"])
+    universe = load_portfolio_config().universe
+    return list(dict.fromkeys(context + universe))
+
+
 def fetch_all_configured(period: str = "1y") -> pd.DataFrame:
-    # 1y default so z-score triggers (60-day lookback) have enough runway
-    # from the first run; daily re-runs just top up the last few rows.
-    tickers = load_sources()["market_prices"]["tickers"]
+    # 1y default so 60-day z-score features have enough history from the
+    # first run.
+    tickers = all_tickers()
 
     frames = []
     for ticker in tickers:

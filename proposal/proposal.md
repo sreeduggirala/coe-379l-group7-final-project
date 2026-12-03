@@ -43,6 +43,8 @@ Deliverables are an organized GitHub repository containing this proposal, three 
 ### Changes since the proposal
 
 - **Prices:** yfinance replaces Alpha Vantage (free, no rate limit, same daily OHLCV).
+- **Universe:** the initial "small, fixed set of ETFs" became 63 liquid US-listed assets in 9 asset classes: broad US equity, the 11 sectors, industries and themes (semiconductors, software, banks, uranium, rare earths, ...), international equity, fixed income, commodities (metals, energy, agriculture), spot crypto ETFs, mega-cap single stocks, and the dollar. The set is still fixed, and cash is still the remainder.
+- **Additional safety rule:** with a larger universe, publication no longer requires a price for every asset. Instead, every asset the allocation actually holds must have a fresh price, so one missing quote for an unheld ETF doesn't block the day.
 - **Data breadth:** in addition to prices, Fed RSS, and FRED, the model also sees BLS, EIA, Treasury FiscalData, CFTC positioning, NY Fed term premium, OFR repo data, the Geopolitical Risk Index, Federal Register, Congress.gov, OFAC sanctions, a catalyst calendar, crypto flows, Kalshi prediction markets, and market-wide wire headlines. These sources are grouped into the same three MCP servers.
 - **Freshness classes:** because weekly (CFTC, EIA, jobless claims) and quarterly (GDP) series are now included, we add `weekly: 10` and `quarterly: 120` day limits alongside the original three.
 - **Model interface:** the controller talks to any OpenAI-compatible endpoint. The reference deployment is Qwen3-8B on vLLM (Modal).

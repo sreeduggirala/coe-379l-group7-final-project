@@ -13,6 +13,7 @@ from aipm.models import (
     CheckerResponse,
     Collected,
     Fail,
+    PortfolioConfig,
     Publish,
     Reason,
     SnapshotManifest,
@@ -48,21 +49,42 @@ def test_portfolio_config_matches_proposal():
     assert cfg.freshness_days["news"] == 7
     assert cfg.freshness_days["monthly"] == 45
     assert "CASH" not in cfg.universe
-    for t in cfg.universe:
-        assert f"PRICE:{t}" in cfg.required_keys
+    assert len(cfg.universe) == len(set(cfg.universe))
+
+
+def test_universe_covers_requested_sectors():
+    cfg = load_portfolio_config()
+    for ticker in ["GLD", "SLV", "CPER", "DBC", "USO", "IBIT", "ETHA", "XLE", "SMH", "IGV", "REMX", "KBE", "KRE"]:
+        assert ticker in cfg.universe, ticker
+    assert cfg.group_of("IBIT") == "crypto"
+    assert cfg.group_of("NOPE") is None
+
+
+def test_config_rejects_asset_in_two_groups_or_cash():
+    base = load_portfolio_config().model_dump()
+    dup = json.loads(json.dumps(base))
+    dup["groups"]["crypto"]["assets"]["SPY"] = "dup"
+    with pytest.raises(ValidationError):
+        PortfolioConfig.model_validate(dup)
+    cash = json.loads(json.dumps(base))
+    cash["groups"]["crypto"]["assets"]["CASH"] = "cash"
+    with pytest.raises(ValidationError):
+        PortfolioConfig.model_validate(cash)
 
 
 def test_checker_config_converts_days_to_seconds():
-    c = CheckerConfig.from_portfolio(load_portfolio_config())
+    cfg = load_portfolio_config()
+    c = CheckerConfig.from_portfolio(cfg)
     limits = {l.cls: l.max_age_s for l in c.limits}
     assert limits["daily"] == 4 * 86400
     assert limits["monthly"] == 45 * 86400
+    assert c.universe == cfg.universe
 
 
 def test_universe_tickers_are_ingested():
-    from aipm.config import load_sources
+    from aipm.ingest.market_prices import all_tickers
 
-    tickers = load_sources()["market_prices"]["tickers"]
+    tickers = all_tickers()
     for t in load_portfolio_config().universe:
         assert t in tickers
 
@@ -72,7 +94,7 @@ def test_universe_tickers_are_ingested():
 
 def test_valid_candidate_fixture_parses():
     c = Candidate.model_validate(_load("valid_candidate.json"))
-    assert c.cash_bps() == 1500
+    assert c.cash_bps() == 900
 
 
 @pytest.mark.parametrize(
@@ -132,12 +154,16 @@ def test_checker_requests_parse_with_expected_event_types():
 
 def test_checker_snapshot_selection():
     req = CheckerRequest.model_validate(_load("checker_request_valid.json"))
-    ids = {i.id for i in req.events[0].collected.snapshot.inputs}
+    cand = req.events[1].analyzed.candidate
+    inputs = req.events[0].collected.snapshot.inputs
+    ids = {i.id for i in inputs}
+    keys = {i.key for i in inputs}
     assert "PRICE:SPY@2026-11-20" in ids
     assert "PRICE:SPY@2026-11-19" not in ids  # older observation dropped
     assert "FRED:BAMLH0A0HYM2@2026-11-19" in ids  # optional but cited
-    keys = {i.key for i in req.events[0].collected.snapshot.inputs}
     assert set(load_portfolio_config().required_keys) <= keys
+    assert {f"PRICE:{w.asset}" for w in cand.weights} <= keys  # held assets priced
+    assert "PRICE:XLE" not in keys  # not held, not required
 
 
 def test_tampered_request_differs_only_in_publish_candidate():
@@ -166,4 +192,4 @@ def test_fail_event_and_expected_responses_parse():
 def test_reason_enum_is_closed():
     with pytest.raises(ValidationError):
         CheckerResponse.model_validate({"final_state": "rejected", "reasons": ["Because"], "trace": []})
-    assert len(Reason) == 15
+    assert len(Reason) == 16
