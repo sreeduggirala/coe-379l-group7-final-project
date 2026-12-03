@@ -1,0 +1,103 @@
+{
+  "$defs": {
+    "Reason": {
+      "description": "Why a run ended in REJECTED. One enum shared by Lean and Python.",
+      "enum": [
+        "MissingInput",
+        "StaleInput",
+        "FutureTimestamp",
+        "UnknownAsset",
+        "DuplicateAsset",
+        "NegativeWeight",
+        "WeightOver100",
+        "TotalOver100",
+        "UnknownEvidence",
+        "StaleEvidence",
+        "MalformedCandidate",
+        "CandidateChanged",
+        "SnapshotChanged",
+        "ExpiredAtPublish",
+        "InvalidTransition"
+      ],
+      "title": "Reason",
+      "type": "string"
+    },
+    "TraceStep": {
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "enum": [
+            "collected",
+            "analyzed",
+            "validate",
+            "publish",
+            "fail"
+          ],
+          "title": "Event",
+          "type": "string"
+        },
+        "reasons": {
+          "items": {
+            "$ref": "#/$defs/Reason"
+          },
+          "title": "Reasons",
+          "type": "array"
+        },
+        "state": {
+          "enum": [
+            "collecting",
+            "analyzing",
+            "validating",
+            "approved",
+            "published",
+            "rejected"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "state"
+      ],
+      "title": "TraceStep",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "final_state": {
+      "enum": [
+        "collecting",
+        "analyzing",
+        "validating",
+        "approved",
+        "published",
+        "rejected"
+      ],
+      "title": "Final State",
+      "type": "string"
+    },
+    "reasons": {
+      "items": {
+        "$ref": "#/$defs/Reason"
+      },
+      "title": "Reasons",
+      "type": "array"
+    },
+    "trace": {
+      "items": {
+        "$ref": "#/$defs/TraceStep"
+      },
+      "title": "Trace",
+      "type": "array"
+    }
+  },
+  "required": [
+    "final_state",
+    "reasons",
+    "trace"
+  ],
+  "title": "CheckerResponse",
+  "type": "object"
+}

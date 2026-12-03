@@ -1,0 +1,413 @@
+{
+  "$defs": {
+    "Analyzed": {
+      "additionalProperties": false,
+      "properties": {
+        "analyzed": {
+          "$ref": "#/$defs/_AnalyzedBody"
+        }
+      },
+      "required": [
+        "analyzed"
+      ],
+      "title": "Analyzed",
+      "type": "object"
+    },
+    "Candidate": {
+      "additionalProperties": false,
+      "description": "A proposed allocation. Carries no workflow state: the model cannot approve itself.",
+      "properties": {
+        "as_of": {
+          "description": "Snapshot date, YYYY-MM-DD.",
+          "title": "As Of",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "rationale": {
+          "description": "Market landscape and why these weights.",
+          "title": "Rationale",
+          "type": "string"
+        },
+        "weights": {
+          "items": {
+            "$ref": "#/$defs/Weight"
+          },
+          "title": "Weights",
+          "type": "array"
+        }
+      },
+      "required": [
+        "as_of",
+        "weights",
+        "rationale",
+        "evidence"
+      ],
+      "title": "Candidate",
+      "type": "object"
+    },
+    "CheckerConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "limits": {
+          "items": {
+            "$ref": "#/$defs/FreshnessLimit"
+          },
+          "title": "Limits",
+          "type": "array"
+        },
+        "required_keys": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Required Keys",
+          "type": "array"
+        },
+        "total_bps": {
+          "title": "Total Bps",
+          "type": "integer"
+        },
+        "universe": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Universe",
+          "type": "array"
+        }
+      },
+      "required": [
+        "universe",
+        "total_bps",
+        "limits",
+        "required_keys"
+      ],
+      "title": "CheckerConfig",
+      "type": "object"
+    },
+    "CheckerInput": {
+      "additionalProperties": false,
+      "properties": {
+        "cls": {
+          "enum": [
+            "daily",
+            "news",
+            "weekly",
+            "monthly",
+            "quarterly",
+            "reference"
+          ],
+          "title": "Cls",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "observed_at": {
+          "description": "Unix seconds, UTC.",
+          "title": "Observed At",
+          "type": "integer"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "key",
+        "cls",
+        "observed_at",
+        "sha256"
+      ],
+      "title": "CheckerInput",
+      "type": "object"
+    },
+    "CheckerSnapshot": {
+      "additionalProperties": false,
+      "description": "What the checker sees of a snapshot: the latest observation of each\nrequired key plus every input the candidate cites. Lean requires all of\nthese to be fresh, so older history used only for features is excluded.",
+      "properties": {
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/CheckerInput"
+          },
+          "title": "Inputs",
+          "type": "array"
+        },
+        "snapshot_id": {
+          "title": "Snapshot Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "snapshot_id",
+        "inputs"
+      ],
+      "title": "CheckerSnapshot",
+      "type": "object"
+    },
+    "Collected": {
+      "additionalProperties": false,
+      "properties": {
+        "collected": {
+          "$ref": "#/$defs/_CollectedBody"
+        }
+      },
+      "required": [
+        "collected"
+      ],
+      "title": "Collected",
+      "type": "object"
+    },
+    "Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "claim": {
+          "description": "What this input shows, in one sentence, using its actual values.",
+          "title": "Claim",
+          "type": "string"
+        },
+        "input_id": {
+          "description": "The input_id of a snapshot item returned by a tool.",
+          "title": "Input Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "input_id",
+        "claim"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "Fail": {
+      "additionalProperties": false,
+      "properties": {
+        "fail": {
+          "$ref": "#/$defs/_FailBody"
+        }
+      },
+      "required": [
+        "fail"
+      ],
+      "title": "Fail",
+      "type": "object"
+    },
+    "FreshnessLimit": {
+      "additionalProperties": false,
+      "properties": {
+        "cls": {
+          "enum": [
+            "daily",
+            "news",
+            "weekly",
+            "monthly",
+            "quarterly",
+            "reference"
+          ],
+          "title": "Cls",
+          "type": "string"
+        },
+        "max_age_s": {
+          "title": "Max Age S",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cls",
+        "max_age_s"
+      ],
+      "title": "FreshnessLimit",
+      "type": "object"
+    },
+    "Publish": {
+      "additionalProperties": false,
+      "properties": {
+        "publish": {
+          "$ref": "#/$defs/_PublishBody"
+        }
+      },
+      "required": [
+        "publish"
+      ],
+      "title": "Publish",
+      "type": "object"
+    },
+    "Reason": {
+      "description": "Why a run ended in REJECTED. One enum shared by Lean and Python.",
+      "enum": [
+        "MissingInput",
+        "StaleInput",
+        "FutureTimestamp",
+        "UnknownAsset",
+        "DuplicateAsset",
+        "NegativeWeight",
+        "WeightOver100",
+        "TotalOver100",
+        "UnknownEvidence",
+        "StaleEvidence",
+        "MalformedCandidate",
+        "CandidateChanged",
+        "SnapshotChanged",
+        "ExpiredAtPublish",
+        "InvalidTransition"
+      ],
+      "title": "Reason",
+      "type": "string"
+    },
+    "Validate": {
+      "additionalProperties": false,
+      "properties": {
+        "validate": {
+          "$ref": "#/$defs/_ValidateBody"
+        }
+      },
+      "required": [
+        "validate"
+      ],
+      "title": "Validate",
+      "type": "object"
+    },
+    "Weight": {
+      "additionalProperties": false,
+      "properties": {
+        "asset": {
+          "description": "Ticker from the universe. Never CASH; cash is the remainder.",
+          "title": "Asset",
+          "type": "string"
+        },
+        "bps": {
+          "description": "Integer basis points; 10000 = 100% of the portfolio.",
+          "title": "Bps",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "asset",
+        "bps"
+      ],
+      "title": "Weight",
+      "type": "object"
+    },
+    "_AnalyzedBody": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate": {
+          "$ref": "#/$defs/Candidate"
+        }
+      },
+      "required": [
+        "candidate"
+      ],
+      "title": "_AnalyzedBody",
+      "type": "object"
+    },
+    "_CollectedBody": {
+      "additionalProperties": false,
+      "properties": {
+        "snapshot": {
+          "$ref": "#/$defs/CheckerSnapshot"
+        }
+      },
+      "required": [
+        "snapshot"
+      ],
+      "title": "_CollectedBody",
+      "type": "object"
+    },
+    "_FailBody": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "$ref": "#/$defs/Reason"
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "title": "_FailBody",
+      "type": "object"
+    },
+    "_PublishBody": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate": {
+          "$ref": "#/$defs/Candidate"
+        },
+        "now": {
+          "title": "Now",
+          "type": "integer"
+        },
+        "snapshot": {
+          "$ref": "#/$defs/CheckerSnapshot"
+        }
+      },
+      "required": [
+        "candidate",
+        "snapshot",
+        "now"
+      ],
+      "title": "_PublishBody",
+      "type": "object"
+    },
+    "_ValidateBody": {
+      "additionalProperties": false,
+      "properties": {
+        "now": {
+          "title": "Now",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "now"
+      ],
+      "title": "_ValidateBody",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The normal path is [collected, analyzed, validate, publish]. Failure\ninjection sends tampered sequences; Lean decides every transition.",
+  "properties": {
+    "config": {
+      "$ref": "#/$defs/CheckerConfig"
+    },
+    "events": {
+      "items": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Collected"
+          },
+          {
+            "$ref": "#/$defs/Analyzed"
+          },
+          {
+            "$ref": "#/$defs/Validate"
+          },
+          {
+            "$ref": "#/$defs/Publish"
+          },
+          {
+            "$ref": "#/$defs/Fail"
+          }
+        ]
+      },
+      "title": "Events",
+      "type": "array"
+    }
+  },
+  "required": [
+    "config",
+    "events"
+  ],
+  "title": "CheckerRequest",
+  "type": "object"
+}

@@ -1,0 +1,48 @@
+# Portfolio contract shared by the Python controller and the Lean checker.
+# Loaded by aipm.models.load_portfolio_config(); the Lean checker receives
+# the same values (converted to seconds) inside every CheckerRequest.
+
+# Assets the model may allocate to. Anything not allocated is CASH,
+# implicitly: cash_bps = 10000 - sum(weights).
+universe: [SPY, QQQ, IWM, EFA, TLT, IEF, LQD, HYG, GLD]
+
+# 10,000 bps = 100% of the portfolio.
+total_bps: 10000
+
+# Maximum age, in calendar days, of an input at publication time.
+# Age = publish time - observed_at, where observed_at is the source's own
+# publication/observation timestamp (never our download time). An
+# observed_at later than publish time is rejected as FutureTimestamp.
+#
+# daily/news/monthly come from the proposal (4 / 7 / 45 days). weekly and
+# quarterly were added because the model now also sees weekly (CFTC, EIA,
+# jobless claims) and quarterly (GDP) series.
+freshness_days:
+  daily: 4        # closing prices, daily FRED series (yields, fed funds)
+  news: 7         # headlines, Fed press releases and speeches, Federal Register
+  weekly: 10      # CFTC COT, EIA inventories, initial claims, Fed H.4.1
+  monthly: 45     # CPI, unemployment, payrolls, PCE (measured from release date)
+  quarterly: 120  # GDP and other quarterly releases (measured from release date)
+  reference: 7    # items with no source publication time (calendar, OFAC
+                  # delta rows): observed_at = snapshot as_of, so these only
+                  # expire if a snapshot is replayed long after it was taken
+
+# Keys that must be present, and fresh, in every published snapshot. An
+# input's `key` identifies the series; its `id` identifies one observation.
+# NEWS:FED is shared by every Federal Reserve feed item, so it means "at
+# least one fresh Fed headline".
+required_keys:
+  - PRICE:SPY
+  - PRICE:QQQ
+  - PRICE:IWM
+  - PRICE:EFA
+  - PRICE:TLT
+  - PRICE:IEF
+  - PRICE:LQD
+  - PRICE:HYG
+  - PRICE:GLD
+  - FRED:DGS10
+  - FRED:DFF
+  - FRED:CPIAUCSL
+  - FRED:UNRATE
+  - NEWS:FED

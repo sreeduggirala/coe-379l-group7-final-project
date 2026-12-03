@@ -1,0 +1,171 @@
+{
+  "snapshot_id": "2026-11-20-fixture",
+  "as_of": "2026-11-20",
+  "created_at": "2026-11-21T11:00:00Z",
+  "mode": "as_of",
+  "coverage_notes": [
+    "Fixture: hand-written, not real data."
+  ],
+  "inputs": [
+    {
+      "id": "PRICE:SPY@2026-11-20",
+      "key": "PRICE:SPY",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/SPY/history",
+      "sha256": "57a8d302a6b25a5dee0aadcdcedbed30e4b44c66a4bf7755e1591cd840206f03",
+      "period": null
+    },
+    {
+      "id": "PRICE:QQQ@2026-11-20",
+      "key": "PRICE:QQQ",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/QQQ/history",
+      "sha256": "ae5aa4b70c9ce28b8712183f2bf4f2abe9d5257d0b8450972c5dbd94a5d90a9e",
+      "period": null
+    },
+    {
+      "id": "PRICE:IWM@2026-11-20",
+      "key": "PRICE:IWM",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/IWM/history",
+      "sha256": "2bd9c6b886bd19541678f8072430c6b78156b31ec4eb7580ae5409888269beae",
+      "period": null
+    },
+    {
+      "id": "PRICE:EFA@2026-11-20",
+      "key": "PRICE:EFA",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/EFA/history",
+      "sha256": "39f4a6a1f91f7af4715a12e0375f88f07fe12432dfc369326cfef73915bdb6ca",
+      "period": null
+    },
+    {
+      "id": "PRICE:TLT@2026-11-20",
+      "key": "PRICE:TLT",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/TLT/history",
+      "sha256": "d0b6e4b4233dbe28c176e486a0d17abd43bb19fb2b3c59420b6e1da455008020",
+      "period": null
+    },
+    {
+      "id": "PRICE:IEF@2026-11-20",
+      "key": "PRICE:IEF",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/IEF/history",
+      "sha256": "ea48581febff0f8d914a2b1e0b2ad36ed333f2a9281e53c60130f523ba39e1a7",
+      "period": null
+    },
+    {
+      "id": "PRICE:LQD@2026-11-20",
+      "key": "PRICE:LQD",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/LQD/history",
+      "sha256": "dfd05201d216bccb4ba9ceb55666e916d0b40029de903114576fb1f317e469ef",
+      "period": null
+    },
+    {
+      "id": "PRICE:HYG@2026-11-20",
+      "key": "PRICE:HYG",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/HYG/history",
+      "sha256": "4233743692188da35ad9179e765d4fd63311269aa27c81a0d904eafca0280346",
+      "period": null
+    },
+    {
+      "id": "PRICE:GLD@2026-11-20",
+      "key": "PRICE:GLD",
+      "cls": "daily",
+      "observed_at": "2026-11-20T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/GLD/history",
+      "sha256": "c608b1b27852469e5e665aaf34a0f5de37199038da28fea2008d13324d4a7b4b",
+      "period": null
+    },
+    {
+      "id": "PRICE:SPY@2026-11-19",
+      "key": "PRICE:SPY",
+      "cls": "daily",
+      "observed_at": "2026-11-19T21:00:00Z",
+      "source": "market_prices",
+      "source_url": "https://finance.yahoo.com/quote/SPY/history",
+      "sha256": "851c9828ec3560c52fe46b4c0c0aa4a8ced2c5a5b217fdaba03f522980a79ad7",
+      "period": null
+    },
+    {
+      "id": "FRED:DGS10@2026-11-19",
+      "key": "FRED:DGS10",
+      "cls": "daily",
+      "observed_at": "2026-11-20T20:15:00Z",
+      "source": "fred",
+      "source_url": "https://fred.stlouisfed.org/series/DGS10",
+      "sha256": "fad2acd1d2f42acf6d824f5f0cdfee28271a03b8b501187a118154b2ef14cbec",
+      "period": "2026-11-19"
+    },
+    {
+      "id": "FRED:DFF@2026-11-19",
+      "key": "FRED:DFF",
+      "cls": "daily",
+      "observed_at": "2026-11-20T13:00:00Z",
+      "source": "fred",
+      "source_url": "https://fred.stlouisfed.org/series/DFF",
+      "sha256": "86e6f7116e3bf4e5eda6f8b47378ddc471878877107ef0ff3dfff7599290b748",
+      "period": "2026-11-19"
+    },
+    {
+      "id": "FRED:CPIAUCSL@2026-10",
+      "key": "FRED:CPIAUCSL",
+      "cls": "monthly",
+      "observed_at": "2026-11-12T13:30:00Z",
+      "source": "fred",
+      "source_url": "https://fred.stlouisfed.org/series/CPIAUCSL",
+      "sha256": "002fc885d4bc5f2d237c34002a243bdfa7669196926f3bf11b8be96326eba76d",
+      "period": "2026-10"
+    },
+    {
+      "id": "FRED:UNRATE@2026-10",
+      "key": "FRED:UNRATE",
+      "cls": "monthly",
+      "observed_at": "2026-11-06T13:30:00Z",
+      "source": "fred",
+      "source_url": "https://fred.stlouisfed.org/series/UNRATE",
+      "sha256": "8bb46b70ffaa15110ce5eb150a45632d7d8a8717f922322e631444f68ff4a610",
+      "period": "2026-10"
+    },
+    {
+      "id": "FRED:BAMLH0A0HYM2@2026-11-19",
+      "key": "FRED:BAMLH0A0HYM2",
+      "cls": "daily",
+      "observed_at": "2026-11-20T14:00:00Z",
+      "source": "fred",
+      "source_url": "https://fred.stlouisfed.org/series/BAMLH0A0HYM2",
+      "sha256": "809bba3cf68daa948067f4018950f4ebb04cf738f921fec0d8f3cc00d230322a",
+      "period": "2026-11-19"
+    },
+    {
+      "id": "NEWS:FED:3f9a1c0e7b21",
+      "key": "NEWS:FED",
+      "cls": "news",
+      "observed_at": "2026-11-19T19:00:00Z",
+      "source": "rss_wires",
+      "source_url": "https://www.federalreserve.gov/newsevents/pressreleases.htm",
+      "sha256": "89a1bc0d86c6162ec86f09af21a61a160dc6da6c98518d59c18f60b46ca193f0",
+      "period": null
+    }
+  ]
+}
