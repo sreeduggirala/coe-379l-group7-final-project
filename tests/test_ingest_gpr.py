@@ -3,7 +3,7 @@ import io
 import pandas as pd
 import responses
 
-from fable_macro.ingest import gpr
+from aipm.ingest import gpr
 
 _GPR_URL = "https://www.matteoiacoviello.com/gpr_files/data_gpr_export.xls"
 

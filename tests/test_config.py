@@ -1,6 +1,6 @@
 import pytest
 
-from fable_macro.config import load_sources, require_env
+from aipm.config import load_sources, require_env
 
 
 def test_load_sources_has_expected_top_level_keys():

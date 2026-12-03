@@ -1,6 +1,6 @@
 import responses
 
-from fable_macro.ingest import treasury_fiscal
+from aipm.ingest import treasury_fiscal
 
 
 @responses.activate
