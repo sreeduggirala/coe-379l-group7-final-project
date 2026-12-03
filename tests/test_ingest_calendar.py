@@ -1,6 +1,6 @@
 from datetime import date
 
-from fable_macro.ingest import calendar
+from aipm.ingest import calendar
 
 
 def test_fomc_meetings_reads_real_config():
