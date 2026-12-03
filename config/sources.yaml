@@ -116,6 +116,9 @@ cftc:
 
 market_prices:
   # yfinance tickers, one row per day.
+  # Every portfolio asset in config/portfolio.yaml is fetched automatically
+  # in addition to these (market_prices.all_tickers), so the universe is
+  # defined in one place. The tickers below are market context only.
   tickers:
     "^GSPC": "S&P 500 index"
     "^IXIC": "Nasdaq Composite"
@@ -306,3 +309,10 @@ rss_wires:
     cnbc_top: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114"
     marketwatch_top: "https://feeds.content.dowjones.io/public/rss/mw_topstories"
     ft_alphaville: "https://www.ft.com/alphaville?format=rss"
+    # Federal Reserve Board feeds, verified 2026-12-03 (200, text/xml).
+    # Items reach back ~2 months (press_all: 20 items from 2026-10-08),
+    # enough for Oct-Nov as-of snapshots. Sources prefixed `fed_` are
+    # what config/portfolio.yaml's NEWS:FED requirement matches.
+    fed_press_all: "https://www.federalreserve.gov/feeds/press_all.xml"
+    fed_press_monetary: "https://www.federalreserve.gov/feeds/press_monetary.xml"
+    fed_speeches: "https://www.federalreserve.gov/feeds/speeches.xml"

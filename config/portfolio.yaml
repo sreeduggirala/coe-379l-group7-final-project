@@ -1,0 +1,140 @@
+# Portfolio contract shared by the Python controller and the Lean checker.
+# Loaded by aipm.models.load_portfolio_config(); the Lean checker receives
+# the same values (limits converted to seconds) inside every CheckerRequest.
+#
+# Mandate: long-only, unlevered, US-listed. Every asset is a single liquid
+# ETF (or, for the single_stocks group, a mega-cap stock) with daily prices
+# from yfinance (all 63 tickers verified returning data 2026-12-03).
+# Deliberately excluded: leveraged/inverse ETFs, VIX futures products, and
+# anything requiring shorting or margin.
+#
+# Groups are labels only (for prompts and reports); they impose no limits.
+# Rules the checker enforces (all in integer basis points, 10,000 = 100%):
+#   - every asset is in the universe, listed once, with 0 <= weight <= 100%
+#   - the total is <= total_bps; anything unallocated is CASH (implicit)
+#   - every asset with a nonzero weight has a fresh price in the snapshot
+
+total_bps: 10000
+
+groups:
+  us_broad_equity:
+    assets:
+      SPY: SPDR S&P 500 ETF
+      QQQ: Invesco QQQ (Nasdaq-100)
+      IWM: iShares Russell 2000 (small caps)
+      RSP: Invesco S&P 500 Equal Weight
+
+  us_sectors:
+    assets:
+      XLK: Technology Select Sector SPDR
+      XLF: Financial Select Sector SPDR
+      XLE: Energy Select Sector SPDR
+      XLV: Health Care Select Sector SPDR
+      XLI: Industrial Select Sector SPDR
+      XLY: Consumer Discretionary Select Sector SPDR
+      XLP: Consumer Staples Select Sector SPDR
+      XLU: Utilities Select Sector SPDR
+      XLB: Materials Select Sector SPDR
+      XLRE: Real Estate Select Sector SPDR
+      XLC: Communication Services Select Sector SPDR
+
+  industries_themes:
+    assets:
+      SMH: VanEck Semiconductor
+      IGV: iShares Expanded Tech-Software
+      KBE: SPDR S&P Bank
+      KRE: SPDR S&P Regional Banking
+      XBI: SPDR S&P Biotech
+      ITA: iShares U.S. Aerospace & Defense
+      ITB: iShares U.S. Home Construction
+      IYT: iShares U.S. Transportation
+      CIBR: First Trust NASDAQ Cybersecurity
+      ICLN: iShares Global Clean Energy
+      URA: Global X Uranium
+      REMX: VanEck Rare Earth & Strategic Metals
+      LIT: Global X Lithium & Battery Tech
+      GDX: VanEck Gold Miners
+      COPX: Global X Copper Miners
+      XOP: SPDR S&P Oil & Gas Exploration & Production
+      OIH: VanEck Oil Services
+
+  international_equity:
+    assets:
+      EFA: iShares MSCI EAFE (developed ex-US)
+      EEM: iShares MSCI Emerging Markets
+      FXI: iShares China Large-Cap
+      EWJ: iShares MSCI Japan
+      INDA: iShares MSCI India
+      EWZ: iShares MSCI Brazil
+
+  fixed_income:
+    assets:
+      SHY: iShares 1-3 Year Treasury
+      IEF: iShares 7-10 Year Treasury
+      TLT: iShares 20+ Year Treasury
+      TIP: iShares TIPS
+      LQD: iShares Investment Grade Corporate
+      HYG: iShares High Yield Corporate
+      EMB: iShares J.P. Morgan USD Emerging Markets Bond
+
+  commodities:
+    assets:
+      GLD: SPDR Gold Shares
+      SLV: iShares Silver Trust
+      PPLT: abrdn Physical Platinum
+      PALL: abrdn Physical Palladium
+      CPER: United States Copper Index Fund
+      USO: United States Oil Fund (WTI)
+      UNG: United States Natural Gas Fund
+      DBA: Invesco DB Agriculture
+      DBC: Invesco DB Commodity Index Tracking
+
+  crypto:
+    assets:
+      IBIT: iShares Bitcoin Trust (spot BTC)
+      ETHA: iShares Ethereum Trust (spot ETH)
+
+  single_stocks:
+    assets:
+      AAPL: Apple
+      MSFT: Microsoft
+      NVDA: Nvidia
+      GOOGL: Alphabet
+      AMZN: Amazon
+      META: Meta Platforms
+
+  currency:
+    assets:
+      UUP: Invesco DB US Dollar Index Bullish
+
+# Maximum age, in calendar days, of an input at publication time.
+# Age = publish time - observed_at, where observed_at is the source's own
+# publication/observation timestamp (never our download time). An
+# observed_at later than publish time is rejected as FutureTimestamp.
+#
+# daily/news/monthly come from the proposal (4 / 7 / 45 days). weekly and
+# quarterly were added because the model now also sees weekly (CFTC, EIA,
+# jobless claims) and quarterly (GDP) series.
+freshness_days:
+  daily: 4        # closing prices, daily FRED series (yields, fed funds)
+  news: 7         # headlines, Fed press releases and speeches, Federal Register
+  weekly: 10      # CFTC COT, EIA inventories, initial claims, Fed H.4.1
+  monthly: 45     # CPI, unemployment, payrolls, PCE (measured from release date)
+  quarterly: 120  # GDP and other quarterly releases (measured from release date)
+  reference: 7    # items with no source publication time (calendar, OFAC
+                  # delta rows): observed_at = snapshot as_of, so these only
+                  # expire if a snapshot is replayed long after it was taken
+
+# Keys that must be present, and fresh, in every published snapshot. An
+# input's `key` identifies the series; its `id` identifies one observation.
+# NEWS:FED is shared by every Federal Reserve feed item, so it means "at
+# least one fresh Fed headline". Prices are additionally required for every
+# asset the candidate actually holds (the UnpricedAsset rule), so one
+# missing ETF quote does not block a portfolio that doesn't hold it.
+required_keys:
+  - PRICE:SPY
+  - FRED:DGS10
+  - FRED:DFF
+  - FRED:CPIAUCSL
+  - FRED:UNRATE
+  - NEWS:FED
