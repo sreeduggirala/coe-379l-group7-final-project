@@ -2,7 +2,7 @@
 
 Writes, next to this file:
   snapshot_min/manifest.json      minimal snapshot as of Fri 2026-11-20
-  valid_candidate.json            8,500 bps invested, 1,500 cash
+  valid_candidate.json            9,100 bps across 8 assets / 6 groups, 900 cash
   checker_request_valid.json      normal path; Lean must return published
   checker_request_tampered.json   candidate edited after approval; Lean must
                                   return rejected [CandidateChanged]
@@ -84,13 +84,16 @@ def build_candidate() -> Candidate:
         {
             "as_of": "2026-11-20",
             "weights": [
-                {"asset": "SPY", "bps": 3500},
-                {"asset": "QQQ", "bps": 1000},
+                {"asset": "SPY", "bps": 3000},
+                {"asset": "SMH", "bps": 800},
+                {"asset": "IGV", "bps": 500},
+                {"asset": "XLF", "bps": 700},
                 {"asset": "IEF", "bps": 2000},
-                {"asset": "TLT", "bps": 1000},
+                {"asset": "TLT", "bps": 800},
                 {"asset": "GLD", "bps": 1000},
+                {"asset": "IBIT", "bps": 300},
             ],
-            "rationale": "Fixture rationale: steady equities, duration as a hedge, 15% cash.",
+            "rationale": "Fixture rationale: core equity with semis/software tilt, duration hedge, gold, small BTC, 9% cash.",
             "evidence": [
                 {"input_id": "PRICE:SPY@2026-11-20", "claim": "SPY closed at the fixture level."},
                 {"input_id": "FRED:CPIAUCSL@2026-10", "claim": "October CPI release."},
@@ -109,11 +112,11 @@ def main() -> None:
     cfg = load_portfolio_config()
     manifest = build_manifest()
     cand = build_candidate()
-    snap = CheckerSnapshot.from_manifest(manifest, cfg.required_keys, [e.input_id for e in cand.evidence])
+    snap = CheckerSnapshot.from_manifest(manifest, cfg.required_keys, cand)
     checker_cfg = CheckerConfig.from_portfolio(cfg)
 
     tampered = cand.model_copy(deep=True)
-    tampered.weights[0].bps = 4500  # SPY 3500 -> 4500 after approval
+    tampered.weights[0].bps = 4000  # SPY 3000 -> 4000 after approval (still a valid allocation)
 
     valid_req = CheckerRequest(
         config=checker_cfg,

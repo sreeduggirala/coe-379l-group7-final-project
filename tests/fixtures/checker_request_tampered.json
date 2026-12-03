@@ -4,12 +4,66 @@
       "SPY",
       "QQQ",
       "IWM",
+      "RSP",
+      "XLK",
+      "XLF",
+      "XLE",
+      "XLV",
+      "XLI",
+      "XLY",
+      "XLP",
+      "XLU",
+      "XLB",
+      "XLRE",
+      "XLC",
+      "SMH",
+      "IGV",
+      "KBE",
+      "KRE",
+      "XBI",
+      "ITA",
+      "ITB",
+      "IYT",
+      "CIBR",
+      "ICLN",
+      "URA",
+      "REMX",
+      "LIT",
+      "GDX",
+      "COPX",
+      "XOP",
+      "OIH",
       "EFA",
-      "TLT",
+      "EEM",
+      "FXI",
+      "EWJ",
+      "INDA",
+      "EWZ",
+      "SHY",
       "IEF",
+      "TLT",
+      "TIP",
       "LQD",
       "HYG",
-      "GLD"
+      "EMB",
+      "GLD",
+      "SLV",
+      "PPLT",
+      "PALL",
+      "CPER",
+      "USO",
+      "UNG",
+      "DBA",
+      "DBC",
+      "IBIT",
+      "ETHA",
+      "AAPL",
+      "MSFT",
+      "NVDA",
+      "GOOGL",
+      "AMZN",
+      "META",
+      "UUP"
     ],
     "total_bps": 10000,
     "limits": [
@@ -40,14 +94,6 @@
     ],
     "required_keys": [
       "PRICE:SPY",
-      "PRICE:QQQ",
-      "PRICE:IWM",
-      "PRICE:EFA",
-      "PRICE:TLT",
-      "PRICE:IEF",
-      "PRICE:LQD",
-      "PRICE:HYG",
-      "PRICE:GLD",
       "FRED:DGS10",
       "FRED:DFF",
       "FRED:CPIAUCSL",
@@ -104,13 +150,6 @@
               "sha256": "89a1bc0d86c6162ec86f09af21a61a160dc6da6c98518d59c18f60b46ca193f0"
             },
             {
-              "id": "PRICE:EFA@2026-11-20",
-              "key": "PRICE:EFA",
-              "cls": "daily",
-              "observed_at": 1795208400,
-              "sha256": "39f4a6a1f91f7af4715a12e0375f88f07fe12432dfc369326cfef73915bdb6ca"
-            },
-            {
               "id": "PRICE:GLD@2026-11-20",
               "key": "PRICE:GLD",
               "cls": "daily",
@@ -118,11 +157,11 @@
               "sha256": "c608b1b27852469e5e665aaf34a0f5de37199038da28fea2008d13324d4a7b4b"
             },
             {
-              "id": "PRICE:HYG@2026-11-20",
-              "key": "PRICE:HYG",
+              "id": "PRICE:IBIT@2026-11-20",
+              "key": "PRICE:IBIT",
               "cls": "daily",
               "observed_at": 1795208400,
-              "sha256": "4233743692188da35ad9179e765d4fd63311269aa27c81a0d904eafca0280346"
+              "sha256": "f9d07df4784b4b415eabcab20f961bb91292a141b11520fe42366e223969d395"
             },
             {
               "id": "PRICE:IEF@2026-11-20",
@@ -132,25 +171,18 @@
               "sha256": "ea48581febff0f8d914a2b1e0b2ad36ed333f2a9281e53c60130f523ba39e1a7"
             },
             {
-              "id": "PRICE:IWM@2026-11-20",
-              "key": "PRICE:IWM",
+              "id": "PRICE:IGV@2026-11-20",
+              "key": "PRICE:IGV",
               "cls": "daily",
               "observed_at": 1795208400,
-              "sha256": "2bd9c6b886bd19541678f8072430c6b78156b31ec4eb7580ae5409888269beae"
+              "sha256": "ffcc5d4aab70d2212a02b76b2acdd6467bd056da2a866b1032b94a79b0c1ffe6"
             },
             {
-              "id": "PRICE:LQD@2026-11-20",
-              "key": "PRICE:LQD",
+              "id": "PRICE:SMH@2026-11-20",
+              "key": "PRICE:SMH",
               "cls": "daily",
               "observed_at": 1795208400,
-              "sha256": "dfd05201d216bccb4ba9ceb55666e916d0b40029de903114576fb1f317e469ef"
-            },
-            {
-              "id": "PRICE:QQQ@2026-11-20",
-              "key": "PRICE:QQQ",
-              "cls": "daily",
-              "observed_at": 1795208400,
-              "sha256": "ae5aa4b70c9ce28b8712183f2bf4f2abe9d5257d0b8450972c5dbd94a5d90a9e"
+              "sha256": "35cced278720387acaffae742fa6917ca2664afe27b7ac8fa21ad1902edf4fc0"
             },
             {
               "id": "PRICE:SPY@2026-11-20",
@@ -165,6 +197,13 @@
               "cls": "daily",
               "observed_at": 1795208400,
               "sha256": "d0b6e4b4233dbe28c176e486a0d17abd43bb19fb2b3c59420b6e1da455008020"
+            },
+            {
+              "id": "PRICE:XLF@2026-11-20",
+              "key": "PRICE:XLF",
+              "cls": "daily",
+              "observed_at": 1795208400,
+              "sha256": "acfb8df2f530ef5602613cdd81aec49aca7a15d02dba4c3a7c8d96edbac4f25c"
             }
           ]
         }
@@ -177,11 +216,19 @@
           "weights": [
             {
               "asset": "SPY",
-              "bps": 3500
+              "bps": 3000
             },
             {
-              "asset": "QQQ",
-              "bps": 1000
+              "asset": "SMH",
+              "bps": 800
+            },
+            {
+              "asset": "IGV",
+              "bps": 500
+            },
+            {
+              "asset": "XLF",
+              "bps": 700
             },
             {
               "asset": "IEF",
@@ -189,14 +236,18 @@
             },
             {
               "asset": "TLT",
-              "bps": 1000
+              "bps": 800
             },
             {
               "asset": "GLD",
               "bps": 1000
+            },
+            {
+              "asset": "IBIT",
+              "bps": 300
             }
           ],
-          "rationale": "Fixture rationale: steady equities, duration as a hedge, 15% cash.",
+          "rationale": "Fixture rationale: core equity with semis/software tilt, duration hedge, gold, small BTC, 9% cash.",
           "evidence": [
             {
               "input_id": "PRICE:SPY@2026-11-20",
@@ -230,11 +281,19 @@
           "weights": [
             {
               "asset": "SPY",
-              "bps": 4500
+              "bps": 4000
             },
             {
-              "asset": "QQQ",
-              "bps": 1000
+              "asset": "SMH",
+              "bps": 800
+            },
+            {
+              "asset": "IGV",
+              "bps": 500
+            },
+            {
+              "asset": "XLF",
+              "bps": 700
             },
             {
               "asset": "IEF",
@@ -242,14 +301,18 @@
             },
             {
               "asset": "TLT",
-              "bps": 1000
+              "bps": 800
             },
             {
               "asset": "GLD",
               "bps": 1000
+            },
+            {
+              "asset": "IBIT",
+              "bps": 300
             }
           ],
-          "rationale": "Fixture rationale: steady equities, duration as a hedge, 15% cash.",
+          "rationale": "Fixture rationale: core equity with semis/software tilt, duration hedge, gold, small BTC, 9% cash.",
           "evidence": [
             {
               "input_id": "PRICE:SPY@2026-11-20",
@@ -315,13 +378,6 @@
               "sha256": "89a1bc0d86c6162ec86f09af21a61a160dc6da6c98518d59c18f60b46ca193f0"
             },
             {
-              "id": "PRICE:EFA@2026-11-20",
-              "key": "PRICE:EFA",
-              "cls": "daily",
-              "observed_at": 1795208400,
-              "sha256": "39f4a6a1f91f7af4715a12e0375f88f07fe12432dfc369326cfef73915bdb6ca"
-            },
-            {
               "id": "PRICE:GLD@2026-11-20",
               "key": "PRICE:GLD",
               "cls": "daily",
@@ -329,11 +385,11 @@
               "sha256": "c608b1b27852469e5e665aaf34a0f5de37199038da28fea2008d13324d4a7b4b"
             },
             {
-              "id": "PRICE:HYG@2026-11-20",
-              "key": "PRICE:HYG",
+              "id": "PRICE:IBIT@2026-11-20",
+              "key": "PRICE:IBIT",
               "cls": "daily",
               "observed_at": 1795208400,
-              "sha256": "4233743692188da35ad9179e765d4fd63311269aa27c81a0d904eafca0280346"
+              "sha256": "f9d07df4784b4b415eabcab20f961bb91292a141b11520fe42366e223969d395"
             },
             {
               "id": "PRICE:IEF@2026-11-20",
@@ -343,25 +399,18 @@
               "sha256": "ea48581febff0f8d914a2b1e0b2ad36ed333f2a9281e53c60130f523ba39e1a7"
             },
             {
-              "id": "PRICE:IWM@2026-11-20",
-              "key": "PRICE:IWM",
+              "id": "PRICE:IGV@2026-11-20",
+              "key": "PRICE:IGV",
               "cls": "daily",
               "observed_at": 1795208400,
-              "sha256": "2bd9c6b886bd19541678f8072430c6b78156b31ec4eb7580ae5409888269beae"
+              "sha256": "ffcc5d4aab70d2212a02b76b2acdd6467bd056da2a866b1032b94a79b0c1ffe6"
             },
             {
-              "id": "PRICE:LQD@2026-11-20",
-              "key": "PRICE:LQD",
+              "id": "PRICE:SMH@2026-11-20",
+              "key": "PRICE:SMH",
               "cls": "daily",
               "observed_at": 1795208400,
-              "sha256": "dfd05201d216bccb4ba9ceb55666e916d0b40029de903114576fb1f317e469ef"
-            },
-            {
-              "id": "PRICE:QQQ@2026-11-20",
-              "key": "PRICE:QQQ",
-              "cls": "daily",
-              "observed_at": 1795208400,
-              "sha256": "ae5aa4b70c9ce28b8712183f2bf4f2abe9d5257d0b8450972c5dbd94a5d90a9e"
+              "sha256": "35cced278720387acaffae742fa6917ca2664afe27b7ac8fa21ad1902edf4fc0"
             },
             {
               "id": "PRICE:SPY@2026-11-20",
@@ -376,6 +425,13 @@
               "cls": "daily",
               "observed_at": 1795208400,
               "sha256": "d0b6e4b4233dbe28c176e486a0d17abd43bb19fb2b3c59420b6e1da455008020"
+            },
+            {
+              "id": "PRICE:XLF@2026-11-20",
+              "key": "PRICE:XLF",
+              "cls": "daily",
+              "observed_at": 1795208400,
+              "sha256": "acfb8df2f530ef5602613cdd81aec49aca7a15d02dba4c3a7c8d96edbac4f25c"
             }
           ]
         },

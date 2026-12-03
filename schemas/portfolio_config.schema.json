@@ -1,4 +1,25 @@
 {
+  "$defs": {
+    "AssetGroup": {
+      "additionalProperties": false,
+      "description": "An asset-class label for prompts and reports. Imposes no limits.",
+      "properties": {
+        "assets": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "ticker -> human-readable name",
+          "title": "Assets",
+          "type": "object"
+        }
+      },
+      "required": [
+        "assets"
+      ],
+      "title": "AssetGroup",
+      "type": "object"
+    }
+  },
   "additionalProperties": false,
   "properties": {
     "freshness_days": {
@@ -18,6 +39,13 @@
       "title": "Freshness Days",
       "type": "object"
     },
+    "groups": {
+      "additionalProperties": {
+        "$ref": "#/$defs/AssetGroup"
+      },
+      "title": "Groups",
+      "type": "object"
+    },
     "required_keys": {
       "items": {
         "type": "string"
@@ -29,17 +57,10 @@
       "default": 10000,
       "title": "Total Bps",
       "type": "integer"
-    },
-    "universe": {
-      "items": {
-        "type": "string"
-      },
-      "title": "Universe",
-      "type": "array"
     }
   },
   "required": [
-    "universe",
+    "groups",
     "freshness_days",
     "required_keys"
   ],

@@ -253,6 +253,7 @@
         "NegativeWeight",
         "WeightOver100",
         "TotalOver100",
+        "UnpricedAsset",
         "UnknownEvidence",
         "StaleEvidence",
         "MalformedCandidate",

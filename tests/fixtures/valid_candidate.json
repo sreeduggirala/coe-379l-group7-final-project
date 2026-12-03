@@ -3,11 +3,19 @@
   "weights": [
     {
       "asset": "SPY",
-      "bps": 3500
+      "bps": 3000
     },
     {
-      "asset": "QQQ",
-      "bps": 1000
+      "asset": "SMH",
+      "bps": 800
+    },
+    {
+      "asset": "IGV",
+      "bps": 500
+    },
+    {
+      "asset": "XLF",
+      "bps": 700
     },
     {
       "asset": "IEF",
@@ -15,14 +23,18 @@
     },
     {
       "asset": "TLT",
-      "bps": 1000
+      "bps": 800
     },
     {
       "asset": "GLD",
       "bps": 1000
+    },
+    {
+      "asset": "IBIT",
+      "bps": 300
     }
   ],
-  "rationale": "Fixture rationale: steady equities, duration as a hedge, 15% cash.",
+  "rationale": "Fixture rationale: core equity with semis/software tilt, duration hedge, gold, small BTC, 9% cash.",
   "evidence": [
     {
       "input_id": "PRICE:SPY@2026-11-20",

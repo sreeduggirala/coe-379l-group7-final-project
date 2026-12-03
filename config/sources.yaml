@@ -116,15 +116,10 @@ cftc:
 
 market_prices:
   # yfinance tickers, one row per day.
+  # Every portfolio asset in config/portfolio.yaml is fetched automatically
+  # in addition to these (market_prices.all_tickers), so the universe is
+  # defined in one place. The tickers below are market context only.
   tickers:
-    # Portfolio universe (config/portfolio.yaml). TLT, LQD, HYG are listed
-    # further down with the other bond ETFs.
-    SPY: "SPDR S&P 500 ETF (universe)"
-    QQQ: "Invesco QQQ Nasdaq-100 ETF (universe)"
-    IWM: "iShares Russell 2000 ETF (universe)"
-    EFA: "iShares MSCI EAFE ETF (universe)"
-    IEF: "iShares 7-10Y Treasury Bond ETF (universe)"
-    GLD: "SPDR Gold Shares (universe)"
     "^GSPC": "S&P 500 index"
     "^IXIC": "Nasdaq Composite"
     "^DJI": "Dow Jones Industrial Average"
