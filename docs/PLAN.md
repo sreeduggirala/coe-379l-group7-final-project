@@ -1,0 +1,292 @@
+# Implementation Plan: AI Portfolio Manager with Verified Allocation Rules
+
+## Context
+
+The repo (`fable-macro`) is currently a Grok newsletter pipeline: Supabase storage, Slack and Telegram delivery, draft/verify/publish. None of the proposal's core deliverables exist yet: no MCP servers, no Qwen controller, no Lean checker or proofs, no evaluation.
+
+What we keep: the 18 ingestion modules in `src/fable_macro/ingest/`. All are Supabase-free and return pandas DataFrames from `fetch_all_configured()`. Decision: **all ingested data feeds the model's weight decisions**, not only prices, FRED and Fed RSS. yfinance replaces Alpha Vantage.
+
+Dates: today is Thu Dec 3. Presentation is **Mon Dec 7**, final deadline **Thu Dec 10, 5 pm CST**. Team is 4–5 people.
+
+### LLM interface decision
+
+Use the **OpenAI-compatible Chat Completions API through the `openai` Python SDK**, configured only by environment variables:
+
+```
+LLM_BASE_URL=https://<modal-app>.modal.run/v1   # or http://localhost:11434/v1 (Ollama)
+LLM_MODEL=Qwen/Qwen3-8B
+LLM_API_KEY=<token>
+```
+
+Why this and not the Hugging Face client or LiteLLM:
+- It's the de facto standard. vLLM, Ollama, llama.cpp server, LM Studio, HF TGI, the HF Inference Providers router (`router.huggingface.co/v1`), Together, Fireworks and OpenRouter all serve it. Any compatible model is a two-variable swap.
+- vLLM supports `response_format={"type":"json_schema",...}` (guided decoding) and Qwen3 tool calling, which covers both of our needs.
+- No extra dependency. `openai` is already in `pyproject.toml`.
+- LiteLLM adds a layer we don't need. `huggingface_hub.InferenceClient` would tie us to HF.
+
+**Point for the talk:** schema-constrained decoding guarantees the output is valid JSON. It cannot guarantee semantics such as the weights summing to at most 10,000 bps or the data being fresh. Those are the Lean checker's job.
+
+**Hosting:** vLLM on Modal (the repo already uses Modal), running `vllm serve Qwen/Qwen3-8B --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3 --max-model-len 16384 --api-key $TOKEN` on one L4 or A10G (24 GB). Verify the flags against the installed vLLM version. Disable thinking for the final JSON call with `extra_body={"chat_template_kwargs":{"enable_thinking":False}}`. Dev fallback is Ollama `qwen3:8b`, with the same code and different env values.
+
+---
+
+## Target architecture
+
+```
+ Price MCP server       News MCP server          Macro MCP server
+ (market_prices,        (rss_wires + Fed RSS,    (fred, bls, eia, treasury_fiscal,
+  market_movers,         federal_register,        cftc, fed_scrapes, dealer_positioning,
+  crypto, kalshi,        congress, ofac,          gpr)
+  databento*)            calendar)
+        \_____________________|____________________/
+                              | MCP (stdio), reads one frozen snapshot
+          Python controller + Qwen3-8B (OpenAI-compatible API)
+                              | Candidate JSON + event trace
+              Lean checker + state machine (lake exe aipm-check)
+                 /                                      \
+          REJECTED (reasons)                  PUBLISHED report + allocation
+```
+
+The model cannot change workflow state. It only produces a `Candidate`. The Lean binary is the only code that computes state transitions, and Python publishes only when Lean returns `PUBLISHED`.
+
+### Repo layout after the stack lands
+
+```
+proposal/            proposal.pdf, architecture.png
+docs/                PLAN.md (this plan), lean_spec.md, trust_assumptions.md, ROLES.md
+config/              sources.yaml (existing), portfolio.yaml (universe, freshness, required inputs)
+schemas/             candidate.schema.json, snapshot_manifest.schema.json, checker_io.schema.json
+src/aipm/
+  ingest/            moved from fable_macro/ingest (unchanged fetch functions)
+  snapshot.py        builds and freezes snapshots/<as_of>/
+  features.py        returns, vol, z-scores, macro deltas (ported from triggers.py evaluators)
+  mcp_servers/       prices.py, news.py, macro.py (FastMCP)
+  llm.py             OpenAI-compatible client from env
+  controller.py      COLLECTING → ANALYZING → calls Lean
+  checker.py         subprocess bridge to the Lean binary
+  oracle.py          independent Python reference validator (eval + differential tests only)
+  report.py          Markdown/HTML renderer
+lean/                lakefile.toml, Aipm/{Types,Allocation,Freshness,Workflow,Json}.lean,
+                     Aipm/Proofs/*.lean, Main.lean
+prompts/             system.md, analyze.md
+snapshots/           20+ frozen daily snapshots (committed)
+eval/                failure_cases/*.json, run_eval.py, labels/, results/
+reports/             sample daily reports (md + html), index.html
+deploy/              vllm_qwen.py (Modal)
+tests/               pytest (offline only)
+```
+
+---
+
+## Shared contracts (frozen in PR 3; every track builds against them)
+
+**`config/portfolio.yaml`**
+- `universe`: `SPY, QQQ, IWM, EFA, TLT, IEF, LQD, HYG, GLD` plus implicit `CASH`.
+- `freshness_days`: `daily_price: 4, news: 7, weekly: 10, monthly: 45, quarterly: 120`. The first three are from the proposal. `weekly` and `quarterly` are needed because we now ingest weekly CFTC/EIA/claims and quarterly GDP. Disclose this in the report.
+- `required_inputs`: closing price for every universe ETF, `FRED:DGS10`, `FRED:CPIAUCSL`, `FRED:UNRATE`, `FRED:DFF`, and at least one Fed headline. Other sources are optional evidence: a stale or missing optional source is dropped from evidence and does not cause a rejection.
+
+**Snapshot** (`snapshots/<as_of>/`): `manifest.json` lists `{input_id, source, kind, freshness_class, observed_at (UTC ISO; source publication/observation time, not download time), source_url, sha256}`, plus `prices.csv`, `macro.csv`, `news.jsonl`, `positioning.csv`, `calendar.jsonl` and `features.json`.
+
+**Candidate** (model output, Pydantic + JSON Schema):
+```json
+{"as_of":"2026-11-20","weights_bps":{"SPY":3500,"TLT":2000,"GLD":1000},
+ "rationale":"...", "evidence":[{"input_id":"FRED:CPIAUCSL@2026-10","claim":"..."}]}
+```
+Weights are JSON integers, parsed as `Int` so a negative weight is a reportable rejection rather than a parse error. Cash is `10000 − Σ`.
+
+**Checker I/O**:
+- Request: `{config, snapshot_inputs, events:[...]}`. Events are `Collected(snapshot)`, `Analyzed(candidate)`, `Validate(now)`, `Publish(candidate, snapshot, now)` and `Fail(reason)`.
+- Response: `{final_state, reasons[], trace[]}`.
+- Python builds the normal event list. Failure injection builds tampered lists, for example a `Publish` carrying a modified candidate.
+
+**Rejection reasons** (one enum shared by Lean and Python): `MissingInput, StaleInput, FutureTimestamp, UnknownAsset, DuplicateAsset, NegativeWeight, WeightOver100, TotalOver100, UnknownEvidence, StaleEvidence, MalformedCandidate, CandidateChanged, SnapshotChanged, ExpiredAtPublish, InvalidTransition`.
+
+---
+
+## Lean design (PR 4 and PR 5)
+
+Lean 4 plus Lake, **no Mathlib**, so builds stay fast; `omega`, `simp` and `decide` are enough. Timestamps are `Nat` seconds since the epoch.
+
+```lean
+structure Alloc where weights : List (String × Int)
+def ValidAlloc (cfg : Config) (a : Alloc) : Prop :=
+  (∀ p ∈ a.weights, p.1 ∈ cfg.universe ∧ 0 ≤ p.2 ∧ p.2 ≤ 10000) ∧
+  (a.weights.map Prod.fst).Nodup ∧ (a.weights.map Prod.snd).sum ≤ 10000
+def Fresh (cfg) (inputs : List Input) (now : Nat) : Prop :=
+  (∀ r ∈ cfg.required, ∃ i ∈ inputs, i.id = r) ∧
+  (∀ i ∈ inputs, i.observedAt ≤ now ∧ now - i.observedAt ≤ cfg.limit i.cls)
+inductive State | collecting | analyzing (snap) | validating (snap) (cand)
+  | approved (snap) (cand) (at : Nat) | published (snap) (cand) (at : Nat) | rejected (rs)
+def step (cfg) : State → Event → State   -- total; any unlisted pair → rejected [InvalidTransition]
+```
+
+`approved` stores the exact candidate and snapshot. `Publish` compares them structurally (no hash trust needed) and rechecks `Fresh` at publish time.
+
+**Theorems** (PR 5; CI fails on any `sorry`):
+1. `checkAlloc_sound : checkAlloc cfg a = .ok → ValidAlloc cfg a`
+2. `checkAlloc_complete : ValidAlloc cfg a → checkAlloc cfg a = .ok` (the checker doesn't reject everything)
+3. `checkFresh_sound` and `checkFresh_complete`
+4. `Inv`: approved and published states carry a valid allocation, and published states also carry freshness at their publish time
+5. `inv_init : Inv .collecting`
+6. `step_preserves : Inv s → Inv (step cfg s e)`
+7. `reachable_inv : Reachable cfg s → Inv s` (induction on `Reachable`)
+8. `published_sound : Reachable cfg (.published snap c t) → ValidAlloc cfg c ∧ Fresh cfg snap t`
+9. `publish_requires_match`: from `approved snap c _`, a `Publish snap' c' t` reaches `published` only if `snap' = snap ∧ c' = c`
+10. `approved_only_via_validate`: the only transition into `approved` is `Validate` with both checks passing
+
+`Main.lean` builds the `aipm-check` executable: it reads the request JSON from stdin (derived `FromJson`/`ToJson`), folds `step`, and writes the response JSON. `docs/trust_assumptions.md` states the trusted computing base: the JSON parsing glue, Python passing the true snapshot timestamps, trusted clocks and source timestamps, and the Lean compiler.
+
+---
+
+## The PR stack
+
+Workflow: each PR branches from the PR it depends on, with the GitHub base set to that branch. Merge bottom-up using **merge commits, not squash**, so upper PRs don't need rewriting. After a lower PR merges, run `git rebase --update-refs origin/main` on the top branch and force-push with lease. Keep each PR small enough to review in about 15 minutes. Every PR needs one teammate review (this also prepares everyone for Q&A) and must keep CI green.
+
+Dependency tree (number = merge order):
+
+```
+main ← PR1 docs ← PR2 strip/rename ← PR3 contracts ─┬─ PR4 lean-spec ← PR5 lean-proofs ← PR6 lean-bridge ─┐
+                                                    ├─ PR7 snapshots ← PR8 mcp-servers ──────────────────┼─ PR10 controller ← PR11 reports ← PR12 eval ← PR13 final-docs
+                                                    └─ PR9 llm-host ─────────────────────────────────────┘
+```
+
+| # | Branch | Owner | Depends on |
+|---|---|---|---|
+| 1 | `docs/proposal-plan` | E | main |
+| 2 | `chore/strip-newsletter` | C | 1 |
+| 3 | `feat/contracts` | B (with all) | 2 |
+| 4 | `lean/spec-checker` | A | 3 |
+| 5 | `lean/proofs` | A (+B) | 4 |
+| 6 | `feat/lean-bridge` | B | 4 (rebase on 5) |
+| 7 | `feat/snapshots` | C | 3 |
+| 8 | `feat/mcp-servers` | C | 7 |
+| 9 | `feat/llm-host` | D | 3 |
+| 10 | `feat/controller` | D | 6, 8, 9 |
+| 11 | `feat/reports` | E | 10 |
+| 12 | `feat/eval` | E + B | 10 (rebase on 11) |
+| 13 | `docs/final` | all | 12 |
+
+Suggested roles (fill in names in `docs/ROLES.md`): **A** Lean specification and proofs. **B** Lean executable, Python bridge, failure injection. **C** Data, snapshots, MCP servers. **D** Model hosting, controller, prompts. **E** Reports, evaluation, report and video lead. With 4 people, B's work is split between A and E.
+
+### PR 1: `docs/proposal-plan`
+- Add `proposal/proposal.pdf` and `architecture.png`, `docs/PLAN.md` (this plan), `docs/ROLES.md`, and a `CONTRIBUTING.md` explaining the stacked-PR workflow.
+- Acceptance: the proposal is visible at the repo root level.
+
+### PR 2: `chore/strip-newsletter`
+- Delete `draft.py`, `verify.py`, `publish.py`, `notify_slack.py`, `notify_telegram.py`, `formatting.py`, `scorecard.py`, `context.py`, `storage/`, `issues/`, `launchd/`, `scripts/{daily,intraday}.sh`, `scripts/{run_issue,trigger_alert,run_snapshot}.py`, `deploy/modal_app.py`, `docs/{book,regime_state,scheduling}.md`, `config/triggers.yaml`, and the tests for those modules (`test_storage`, `test_scorecard`, `test_formatting`, `test_context`, `test_triggers`). Git history keeps all of it.
+- Move `src/fable_macro/` to `src/aipm/` and keep `config.py`, `resilience.py` and `ingest/*` unchanged apart from import paths. Keep `triggers.py` as `src/aipm/_legacy_triggers.py` until PR 7 ports its pure evaluators (`_level_above` through `_zscore_below`).
+- `pyproject.toml`: drop `supabase` and `markdown`. Add `mcp`, `jinja2` and `hypothesis` (dev). `.env.example`: remove Supabase, Grok, Slack and Telegram; add `LLM_*`.
+- Add GitHub Actions for Python: `uv sync`, then `uv run pytest`. Tests are offline only; the remaining ingest tests already use `responses` mocks.
+- Stub the README with the new one-paragraph description.
+- Acceptance: `uv run pytest` passes with no network access and no Supabase.
+
+### PR 3: `feat/contracts` (merge today; unblocks every track)
+- `config/portfolio.yaml`, `src/aipm/models.py` (Pydantic `Candidate`, `ManifestInput`, `CheckerRequest`, `CheckerResponse`, `Reason` enum), `schemas/*.json` generated from the models, and `tests/fixtures/{valid_candidate,snapshot_min}.json`.
+- Add the universe ETFs to `config/sources.yaml` `market_prices.tickers` (SPY, QQQ, IWM, EFA, IEF, GLD; TLT, LQD and HYG are already there). Add the Fed RSS feeds to `rss_wires.feeds` (federalreserve.gov `press_all.xml`, `speeches.xml`, `press_monetary.xml`; verify the URLs).
+- Acceptance: the fixtures validate against the schemas, and the team signs off on the contracts.
+
+### PR 4: `lean/spec-checker`
+- `lean/` Lake project with `Types`, `Allocation` (`checkAlloc`), `Freshness` (`checkFresh`), `Workflow` (`State`, `Event`, `step`), `Json`, and `Main.lean` (the `aipm-check` executable).
+- `example … := by decide` unit checks for each rejection reason.
+- CI job: `leanprover/lean-action`, `lake build`.
+- Acceptance: `echo '<fixture>' | lake exe aipm-check` returns `PUBLISHED`, and the tampered fixture returns `REJECTED [CandidateChanged]`.
+
+### PR 5: `lean/proofs`
+- `Aipm/Proofs/{Allocation,Freshness,Workflow}.lean` with theorems 1–10 above.
+- CI fails if `grep -rn "sorry\|admit" lean/Aipm` finds anything. CI also runs `#print axioms published_sound` and requires only the standard axioms.
+- `docs/lean_spec.md` gives each property in natural language next to its theorem name, which can go straight onto the presentation slides.
+- Acceptance: `lake build` is green with zero `sorry`.
+
+### PR 6: `feat/lean-bridge`
+- `src/aipm/checker.py`: `run_checker(request) -> CheckerResponse`, which calls the binary via subprocess with a timeout and records latency.
+- `src/aipm/oracle.py`: an independent Python reimplementation of `ValidAlloc`, `Fresh` and `step`, used only for evaluation.
+- `tests/test_differential.py`: Hypothesis generates about 1,000 random candidates and event traces, and Lean and the oracle must agree. The test is skipped if the binary isn't built.
+- Acceptance: the differential test passes, and CI builds Lean before running pytest.
+
+### PR 7: `feat/snapshots`
+- `src/aipm/snapshot.py`: reuse the `_MODULES` registry pattern from the old `scripts/run_snapshot.py`, run every ingest module, and write `snapshots/<as_of>/`. Every row gets `observed_at` from the source timestamp (FRED `date`, RSS `published_parsed`, yfinance bar date) and a `source_url`. Each module fails independently.
+- **Point-in-time as-of mode** (`--as-of YYYY-MM-DD`): filter all rows to `observed_at ≤ as_of`. For FRED, use ALFRED `realtime_start=realtime_end=as_of` to avoid look-ahead (extend `fred.fetch_series` with an optional `realtime` parameter). Federal Register queries by date. RSS wires and the Fed feeds only return recent items, so historical snapshots have thinner news; record that in the manifest and the report.
+- `src/aipm/features.py`: 1-, 5- and 20-day returns, 20-day volatility, drawdown, z-scores (ported from the evaluators in `triggers.py`), macro MoM and YoY changes, and curve slopes. This keeps the numbers computed in Python, not by the model.
+- Trim lookbacks (about 260 trading days for prices, 5 years for macro) so each snapshot stays under ~2 MB.
+- **Do this immediately:** start live daily capture (Dec 4–9), and backfill as-of snapshots for 20 trading days in Oct–Nov 2026.
+- Acceptance: 20 or more snapshot directories are committed, each with a manifest that validates against the schema.
+
+### PR 8: `feat/mcp-servers`
+- Three FastMCP servers in `src/aipm/mcp_servers/` (official `mcp` SDK, stdio transport). They read only from the snapshot directory given by `AIPM_SNAPSHOT`, so the model cannot see data outside the frozen snapshot.
+  - **prices:** `list_assets`, `get_prices(ticker, lookback)`, `get_features(ticker)`, `get_movers()`, `get_crypto()`, `get_prediction_markets()`
+  - **news:** `get_headlines(since, sources?)`, `get_fed_communications()`, `get_regulatory(since)` (Federal Register, Congress, OFAC), `get_calendar(days_ahead)`
+  - **macro:** `list_series()`, `get_series(id, lookback)`, `get_macro_dashboard()` (latest value, change and freshness per key series), `get_positioning(market)` (CFTC), `get_liquidity()` (repo, RRP, term premium)
+- Every returned item includes its `input_id`, which the model must cite as evidence.
+- Tests use the SDK's in-memory client session against `tests/fixtures/snapshot_min`. Document how to inspect the servers with `npx @modelcontextprotocol/inspector`.
+- Acceptance: all tools return fixture data in tests.
+
+### PR 9: `feat/llm-host`
+- `deploy/vllm_qwen.py`: a Modal `@modal.web_server` running vLLM with the flags above, model weights in a Modal Volume, and the API key from a Modal Secret.
+- `src/aipm/llm.py`: `get_client()` and `chat(messages, tools=None, schema=None)`, configured from the `LLM_*` env vars.
+- `scripts/llm_smoke.py`: one tool call and one JSON-schema call.
+- README section on swapping models (Ollama, the HF router, any OpenAI-compatible endpoint).
+- Acceptance: the smoke script passes against Modal and against local Ollama.
+
+### PR 10: `feat/controller` (the three tracks join here)
+- `src/aipm/controller.py run(as_of, sources={prices,news,macro}, use_checker=True)`:
+  1. **COLLECTING:** start the MCP servers selected by `sources` and load the manifest.
+  2. **ANALYZING:** run the tool-call loop (convert MCP `list_tools` output to OpenAI tool definitions, maximum 8 tool rounds), then make a final `response_format=json_schema` call for the `Candidate`, and parse it with Pydantic. Allow one retry on a parse failure, then `Fail(MalformedCandidate)`.
+  3. Build the event trace and call `checker.run_checker`. Publish only if the result is `PUBLISHED`.
+- `use_checker=False` is the evaluation baseline: it publishes anything that parses.
+- Prompts live in `prompts/`. They state the universe, tell the model to use integer basis points, cite `input_id`s, treat headlines as leads rather than facts, and never mention workflow state.
+- CLI: `uv run python -m aipm.controller --as-of 2026-11-20 [--sources prices] [--no-checker]`.
+- Acceptance: running against 3 snapshots end to end produces a mix of `PUBLISHED` and `REJECTED` results with a trace for each.
+
+### PR 11: `feat/reports`
+- `src/aipm/report.py` with Jinja2 templates writes `reports/<as_of>.md` and `.html`. Each report includes a market-landscape summary, a weights table and bar chart (inline SVG), a cash remainder, evidence with source URLs and observation dates, and the Lean trace and state. A rejected day shows the rejection reasons and no weights.
+- `reports/index.html` lists all days.
+- Acceptance: sample reports for all 20 snapshots are committed.
+
+### PR 12: `feat/eval`
+- `eval/failure_cases/`: 30 JSON cases, each with `expected_reason`. Coverage:
+  - stale price, news and macro inputs (one each, just over the limit, plus one exactly at the limit, which must be accepted)
+  - future timestamp
+  - missing required ETF price, missing macro series, no Fed headline
+  - negative weight, weight of 10001, totals of 10001 and 15000, unknown asset, duplicate asset, float weights, missing fields, malformed JSON
+  - candidate weight changed after approval, asset added after approval, snapshot input swapped after approval
+  - expiry between approval and publish, publish without validate, a second publish after publish
+  - model output that includes a `"state"` field, cited unknown evidence, cited stale evidence
+- `eval/run_eval.py` runs:
+  - **E1 safety:** the 30 cases and the 20 model runs, with and without the checker. It reports the invalid-publication rate (judged by `oracle.py`) and the distribution of rejection reasons.
+  - **E2 false rejections:** acceptance rate on valid candidates (the model's valid outputs plus about 10 hand-written valid ones, including edge cases such as exactly 10,000 bps and 100% cash).
+  - **E3 latency:** p50 and p95 per stage (collect, model, Lean).
+  - **E4 evidence ablation:** `prices` vs `prices+macro` vs `all` on 8 snapshots. Automatic metrics are citation validity, cited-number fidelity against the snapshot, and number of distinct sources cited. Manual labels: two raters score relevance, faithfulness and specificity from 1 to 5 in `eval/labels/*.csv`, and we report agreement between them.
+  - Optional stretch: next-5-day realized return compared with 60/40, clearly labeled as not statistically meaningful at n=20.
+- Outputs go to `eval/results/{summary.md,*.csv,*.svg}`.
+- Acceptance: one command regenerates every number cited in the report.
+
+### PR 13: `docs/final`
+- Full README covering setup (uv, elan/Lake, Modal, `.env`), architecture, a quickstart with an offline replay against a committed snapshot (no API keys needed apart from the LLM), and how to reproduce the evaluation.
+- Also add `docs/trust_assumptions.md`, the final report PDF (sections: introduction, data and technologies, methods, results, references; 10 pages maximum), slides, and the video link.
+
+---
+
+## Schedule
+
+| Day | Goals |
+|---|---|
+| **Thu Dec 3** | PRs 1–3 merged. A starts PR 4, C starts live snapshot capture, D starts the Modal vLLM deployment. |
+| **Fri Dec 4** | PR 4 merged. PR 7 (with backfill) and PR 9 merged. B starts PR 6, A starts PR 5. |
+| **Sat Dec 5** | PRs 5, 6 and 8 merged. PR 10 opened, and the first end-to-end run works. |
+| **Sun Dec 6** | PR 10 merged, rough PR 11 reports, first E1 numbers. Slides done. Each member presents another member's part (Q&A prep). Record a backup demo video. |
+| **Mon Dec 7** | **Presentation**: live demo of a single replayed day plus one injected failure (with the recorded backup ready), the theorem list, and early E1 numbers. |
+| **Tue–Wed Dec 8–9** | PRs 11 and 12 complete, manual labeling, final numbers. Write the report and record the Zoom video. |
+| **Thu Dec 10** | PR 13 merged by noon. Submit the report and email the video link by 5 pm. |
+
+Fallbacks if time runs short:
+- Cut the E4 manual labels to 5 snapshots.
+- If `step_preserves` resists, prove `published_sound` directly by case analysis on the last step.
+- If Modal vLLM is flaky, run the evaluation on Ollama and report the latency caveat.
+
+## Verification
+
+- `uv run pytest`: offline unit, MCP, controller (with a mocked LLM) and differential Lean/oracle tests.
+- `cd lean && lake build`: proofs check, and the CI grep confirms zero `sorry`.
+- `uv run python scripts/llm_smoke.py`: the endpoint works.
+- `uv run python -m aipm.controller --as-of <date>`: inspect `reports/<date>.html`.
+- `uv run python eval/run_eval.py`: `eval/results/summary.md` should show 0 invalid publications with the checker, more than 0 without it, every failure case rejected with its expected reason, and every valid case accepted.
