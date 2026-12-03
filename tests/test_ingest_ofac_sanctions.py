@@ -1,6 +1,6 @@
 import responses
 
-from fable_macro.ingest import ofac_sanctions
+from aipm.ingest import ofac_sanctions
 
 _URL = "https://sanctionslistservice.ofac.treas.gov/api/download/sdn_new.csv"
 

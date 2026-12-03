@@ -1,4 +1,4 @@
-from fable_macro.ingest import market_movers
+from aipm.ingest import market_movers
 
 _GAINERS = {
     "quotes": [

@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from fable_macro.ingest import rss_wires
+from aipm.ingest import rss_wires
 
 
 def _fake_parsed(entries):

@@ -2,7 +2,7 @@ import pytest
 import requests
 import responses
 
-from fable_macro.resilience import with_retries
+from aipm.resilience import with_retries
 
 
 @responses.activate

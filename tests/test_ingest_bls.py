@@ -1,6 +1,6 @@
 import responses
 
-from fable_macro.ingest import bls
+from aipm.ingest import bls
 
 
 @responses.activate

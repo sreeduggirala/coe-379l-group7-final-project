@@ -1,6 +1,6 @@
 import responses
 
-from fable_macro.ingest import federal_register
+from aipm.ingest import federal_register
 
 
 @responses.activate

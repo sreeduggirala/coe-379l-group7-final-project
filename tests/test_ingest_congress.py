@@ -1,6 +1,6 @@
 import responses
 
-from fable_macro.ingest import congress
+from aipm.ingest import congress
 
 _LIST_URL = f"{congress.CONGRESS_BASE}/bill"
 _HR1_URL = f"{congress.CONGRESS_BASE}/bill/119/hr/1"

@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 import responses
 
-from fable_macro.ingest import kalshi
+from aipm.ingest import kalshi
 
 
 def _ts(iso_date: str) -> int:
