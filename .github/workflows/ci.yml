@@ -32,5 +32,5 @@ jobs:
         run: lake build
       - uses: astral-sh/setup-uv@v6
       - run: uv sync
-      - name: Lean checker matches fixtures, bridge, and Python oracle
-        run: uv run pytest -q tests/test_lean_fixtures.py tests/test_checker.py tests/test_differential.py
+      - name: Full test suite with the Lean checker built (fixtures, bridge, oracle, controller, evaluation)
+        run: uv run pytest -q
