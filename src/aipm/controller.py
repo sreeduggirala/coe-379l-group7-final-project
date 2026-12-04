@@ -37,6 +37,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import re
 import sys
 import time
@@ -86,6 +87,13 @@ SOURCE_SURVEY = {
     "macro": "rates, inflation and labor data, and positioning or liquidity",
 }
 MAX_TOOL_CHARS = 12_000  # per tool result sent to the model (~3k tokens)
+# Total context budget. Tokens are estimated conservatively at 3 chars/token
+# (JSON-heavy text tokenizes densely). RESERVE_TOKENS is held back for the
+# final instruction, the Candidate JSON, and one retry with its error.
+# LLM_CONTEXT_TOKENS should match the server's --max-model-len.
+DEFAULT_CONTEXT_TOKENS = 16_384
+RESERVE_TOKENS = 3_000
+BUDGET_NOTE = "[omitted: context budget reached. Stop calling tools and give your final answer with the evidence you already have.]"
 # "input_id", and variants such as list_assets' "price_input_id".
 _INPUT_ID_RE = re.compile(r'"[a-z_]*input_id"\s*:\s*"([^"]+)"')
 
@@ -171,6 +179,15 @@ def _tool_text(result: Any) -> str:
     return "\n".join(p for p in parts if p)
 
 
+def _est_tokens(obj: Any) -> int:
+    text = obj if isinstance(obj, str) else json.dumps(obj, default=str)
+    return len(text) // 3 + 1
+
+
+def context_tokens() -> int:
+    return int(os.environ.get("LLM_CONTEXT_TOKENS", DEFAULT_CONTEXT_TOKENS))
+
+
 def _truncate(text: str) -> str:
     if len(text) <= MAX_TOOL_CHARS:
         return text
@@ -233,6 +250,9 @@ async def _analyze(snapshot_dir: Path, manifest: SnapshotManifest, cfg: Portfoli
                 sources="; ".join(SOURCE_DESCRIPTIONS[s] for s in sources),
                 survey="; ".join(SOURCE_SURVEY[s] for s in sources))},
         ]
+        # Tool definitions are re-sent on every call, so they count against the budget.
+        budget = context_tokens() - RESERVE_TOKENS - _est_tokens(tools)
+        exhausted = False
         for _ in range(max_tool_rounds):
             res = call_model(messages, tools=tools or None)
             _sum_usage(out.usage, res.usage)
@@ -261,10 +281,15 @@ async def _analyze(snapshot_dir: Path, manifest: SnapshotManifest, cfg: Portfoli
                             text, rec.is_error = f"error: {type(e).__name__}: {e}", True
                         out.tools_ms += (time.perf_counter() - t1) * 1000
                 text = _truncate(text)
+                if exhausted or _est_tokens(messages) + _est_tokens(text) > budget:
+                    exhausted, rec.is_error, text = True, True, BUDGET_NOTE
                 rec.chars = len(text)
                 rec.input_ids = list(dict.fromkeys(_INPUT_ID_RE.findall(text)))
                 out.tool_calls.append(rec)
                 messages.append(llm_mod.tool_message(tc.id, text))
+            if exhausted:
+                out.errors.append("tool loop stopped: context budget reached")
+                break
         else:
             out.errors.append(f"tool loop hit the {max_tool_rounds}-round limit")
 

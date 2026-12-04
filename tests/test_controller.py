@@ -168,3 +168,32 @@ def test_bad_sources_and_missing_snapshot(tmp_path):
     with pytest.raises(FileNotFoundError):
         controller.resolve_snapshot("1999-01-01")
     assert controller.resolve_snapshot(SNAP) == SNAP
+
+
+class GreedyLLM(ScriptedLLM):
+    """Calls the biggest tool on every turn until asked for the final answer."""
+
+    def __init__(self, final: str):
+        super().__init__()
+        self.final = final
+
+    def chat(self, messages, tools=None, schema=None, thinking=False):
+        self.script = [self.final] if schema is not None else [[("prices__list_assets", {})]]
+        return super().chat(messages, tools=tools, schema=schema, thinking=thinking)
+
+
+@needs_lean
+def test_tool_loop_stops_at_context_budget(tmp_path, monkeypatch):
+    """A model that keeps calling tools is cut off before the context overflows,
+    and still gets to give its final answer."""
+    monkeypatch.setenv("LLM_CONTEXT_TOKENS", "8000")
+    llm = GreedyLLM(candidate_json({"SPY": 5000}))
+    res = _run(llm, tmp_path)
+    assert "tool loop stopped: context budget reached" in res.errors
+    assert res.tool_calls[-1].is_error and res.tool_calls[-1].chars == len(controller.BUDGET_NOTE)
+    assert len(res.tool_calls) < 8  # stopped before the round limit
+    assert not any("round limit" in e for e in res.errors)
+    # every request, including the final one, stayed within the configured context
+    for call in llm.calls:
+        assert controller._est_tokens(call["messages"]) + controller._est_tokens(call["tools"] or []) <= 8000
+    assert res.published, res.reasons
