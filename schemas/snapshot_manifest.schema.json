@@ -1,0 +1,122 @@
+{
+  "$defs": {
+    "ManifestInput": {
+      "additionalProperties": false,
+      "description": "One citable observation. `key` names the series, `id` one observation of it.\n\nobserved_at is the source's own timestamp: bar close for prices, feed\npubDate for news, and *release* time (FRED/ALFRED realtime_start of the\nfirst vintage) for macro series, never the reference period start.",
+      "properties": {
+        "cls": {
+          "enum": [
+            "daily",
+            "news",
+            "weekly",
+            "monthly",
+            "quarterly",
+            "reference"
+          ],
+          "title": "Cls",
+          "type": "string"
+        },
+        "id": {
+          "description": "Unique per observation, e.g. PRICE:SPY@2026-11-20.",
+          "title": "Id",
+          "type": "string"
+        },
+        "key": {
+          "description": "Series identity, e.g. PRICE:SPY, FRED:CPIAUCSL, NEWS:FED.",
+          "title": "Key",
+          "type": "string"
+        },
+        "observed_at": {
+          "format": "date-time",
+          "title": "Observed At",
+          "type": "string"
+        },
+        "period": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Reference period, e.g. 2026-10 for October CPI.",
+          "title": "Period"
+        },
+        "sha256": {
+          "description": "Hash of this item's data row(s), for tamper detection.",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "source": {
+          "description": "Ingest module name, e.g. market_prices, fred, rss_wires.",
+          "title": "Source",
+          "type": "string"
+        },
+        "source_url": {
+          "title": "Source Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "key",
+        "cls",
+        "observed_at",
+        "source",
+        "source_url",
+        "sha256"
+      ],
+      "title": "ManifestInput",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "as_of": {
+      "title": "As Of",
+      "type": "string"
+    },
+    "coverage_notes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Coverage Notes",
+      "type": "array"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "inputs": {
+      "items": {
+        "$ref": "#/$defs/ManifestInput"
+      },
+      "title": "Inputs",
+      "type": "array"
+    },
+    "mode": {
+      "enum": [
+        "live",
+        "as_of"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "snapshot_id": {
+      "title": "Snapshot Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "snapshot_id",
+    "as_of",
+    "created_at",
+    "mode",
+    "inputs"
+  ],
+  "title": "SnapshotManifest",
+  "type": "object"
+}

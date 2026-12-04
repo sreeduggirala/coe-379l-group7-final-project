@@ -1,0 +1,56 @@
+{
+  "as_of": "2026-11-20",
+  "weights": [
+    {
+      "asset": "SPY",
+      "bps": 3000
+    },
+    {
+      "asset": "SMH",
+      "bps": 800
+    },
+    {
+      "asset": "IGV",
+      "bps": 500
+    },
+    {
+      "asset": "XLF",
+      "bps": 700
+    },
+    {
+      "asset": "IEF",
+      "bps": 2000
+    },
+    {
+      "asset": "TLT",
+      "bps": 800
+    },
+    {
+      "asset": "GLD",
+      "bps": 1000
+    },
+    {
+      "asset": "IBIT",
+      "bps": 300
+    }
+  ],
+  "rationale": "Fixture rationale: core equity with semis/software tilt, duration hedge, gold, small BTC, 9% cash.",
+  "evidence": [
+    {
+      "input_id": "PRICE:SPY@2026-11-20",
+      "claim": "SPY closed at the fixture level."
+    },
+    {
+      "input_id": "FRED:CPIAUCSL@2026-10",
+      "claim": "October CPI release."
+    },
+    {
+      "input_id": "FRED:BAMLH0A0HYM2@2026-11-19",
+      "claim": "High-yield spreads are tight."
+    },
+    {
+      "input_id": "NEWS:FED:3f9a1c0e7b21",
+      "claim": "Fed press release."
+    }
+  ]
+}

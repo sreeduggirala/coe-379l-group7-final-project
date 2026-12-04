@@ -1,0 +1,82 @@
+{
+  "$defs": {
+    "Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "claim": {
+          "description": "What this input shows, in one sentence, using its actual values.",
+          "title": "Claim",
+          "type": "string"
+        },
+        "input_id": {
+          "description": "The input_id of a snapshot item returned by a tool.",
+          "title": "Input Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "input_id",
+        "claim"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "Weight": {
+      "additionalProperties": false,
+      "properties": {
+        "asset": {
+          "description": "Ticker from the universe. Never CASH; cash is the remainder.",
+          "title": "Asset",
+          "type": "string"
+        },
+        "bps": {
+          "description": "Integer basis points; 10000 = 100% of the portfolio.",
+          "title": "Bps",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "asset",
+        "bps"
+      ],
+      "title": "Weight",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A proposed allocation. Carries no workflow state: the model cannot approve itself.",
+  "properties": {
+    "as_of": {
+      "description": "Snapshot date, YYYY-MM-DD.",
+      "title": "As Of",
+      "type": "string"
+    },
+    "evidence": {
+      "items": {
+        "$ref": "#/$defs/Evidence"
+      },
+      "title": "Evidence",
+      "type": "array"
+    },
+    "rationale": {
+      "description": "Market landscape and why these weights.",
+      "title": "Rationale",
+      "type": "string"
+    },
+    "weights": {
+      "items": {
+        "$ref": "#/$defs/Weight"
+      },
+      "title": "Weights",
+      "type": "array"
+    }
+  },
+  "required": [
+    "as_of",
+    "weights",
+    "rationale",
+    "evidence"
+  ],
+  "title": "Candidate",
+  "type": "object"
+}
