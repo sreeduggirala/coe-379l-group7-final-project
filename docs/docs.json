@@ -1,0 +1,129 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "AI Portfolio Manager",
+  "colors": {
+    "primary": "#0F766E",
+    "light": "#14B8A6",
+    "dark": "#0D9488"
+  },
+  "navigation": {
+    "groups": [
+      {
+        "group": "Start here",
+        "pages": [
+          "introduction",
+          "getting-started/installation",
+          "getting-started/quickstart"
+        ]
+      },
+      {
+        "group": "Architecture",
+        "pages": [
+          "architecture/overview",
+          "architecture/repository-map",
+          "architecture/trust-boundaries"
+        ]
+      },
+      {
+        "group": "Configuration",
+        "pages": [
+          "configuration/environment",
+          "configuration/portfolio"
+        ]
+      },
+      {
+        "group": "Data pipeline",
+        "pages": [
+          "data/ingestion",
+          "data/sources",
+          "data/snapshots",
+          "data/timestamps",
+          "data/features"
+        ]
+      },
+      {
+        "group": "MCP tools",
+        "pages": [
+          "mcp/overview",
+          "mcp/prices",
+          "mcp/news",
+          "mcp/macro"
+        ]
+      },
+      {
+        "group": "Agent and reports",
+        "pages": [
+          "agent/controller",
+          "agent/prompts",
+          "agent/reports"
+        ]
+      },
+      {
+        "group": "Models and deployment",
+        "pages": [
+          "models/client",
+          "models/ollama",
+          "models/modal"
+        ]
+      },
+      {
+        "group": "Formal verification",
+        "pages": [
+          "verification/rules",
+          "verification/workflow",
+          "verification/guarantees",
+          "verification/bridge"
+        ]
+      },
+      {
+        "group": "Evaluation",
+        "pages": [
+          "evaluation/overview",
+          "evaluation/injected-cases",
+          "evaluation/model-runs",
+          "evaluation/results"
+        ]
+      },
+      {
+        "group": "Operations",
+        "pages": [
+          "operations/daily-run",
+          "operations/artifacts",
+          "operations/troubleshooting"
+        ]
+      },
+      {
+        "group": "Development",
+        "pages": [
+          "development/testing",
+          "development/extending",
+          "development/documentation"
+        ]
+      },
+      {
+        "group": "Reference",
+        "pages": [
+          "reference/contracts",
+          "reference/run-record",
+          "reference/reasons",
+          "reference/commands",
+          "reference/project-context"
+        ]
+      }
+    ]
+  },
+  "navbar": {
+    "links": [
+      {
+        "label": "GitHub",
+        "href": "https://github.com/sreeduggirala/fable-macro"
+      }
+    ]
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/sreeduggirala/fable-macro"
+    }
+  }
+}

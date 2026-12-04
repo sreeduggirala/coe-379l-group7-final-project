@@ -1,0 +1,34 @@
+---
+title: "Ingestion pipeline"
+description: "Provider adapters, failure isolation, and the extension contract."
+---
+
+Each module under `src/aipm/ingest/` exposes `fetch_all_configured() -> pandas.DataFrame`. `REGISTRY` assigns its output domain to prices, news, or macro and imports modules lazily. The snapshot builder's `ROUTES` maps every registered module to its normalizer and output file; a module-level assertion requires registry/route parity.
+
+## Collection flow
+
+1. Select modules with `--only` and `--skip`.
+2. Fetch each selected module sequentially. Some providers internally combine several requests.
+3. Catch module-level exceptions and add a coverage note instead of stopping all collection.
+4. Normalize returned rows, assign observation times and identities, filter by cutoff, and trim history.
+5. Compute features and write files plus manifest.
+
+An `ok (0 rows)` collection is not evidence of complete coverage. Missing credentials, stale upstream feeds, parsing changes, and a historical cutoff can all produce an empty usable dataset. Inspect counts and required keys, not only the process exit code.
+
+## Retry helper
+
+`with_retries(fn, attempts=3, backoff=1.0, label='')` retries requests connection errors, timeouts, and HTTP 429/500/502/503/504 with exponential delays. Default waits are one and two seconds. Other HTTP 4xx failures fail immediately. It applies where fetchers wrap calls explicitly; it is not a universal network middleware or a global rate limiter.
+
+## Historical requests
+
+The builder expands lookbacks for the target date. Examples include two years of market prices, five years of macro history, a wider CFTC window, and FRED vintage-aware requests. Not every provider supports historical vintages: the presence of `--as-of` does not make current calendar estimates or revised source histories fully point-in-time.
+
+## Adding a source
+
+Implement a fetcher with stable output columns and tests using recorded/mock responses. Add it to `REGISTRY`, then supply a normalizer and `ROUTES` entry. Choose a source timestamp or documented lag rule, freshness class, unique input IDs, source URLs, and a retained-history policy. Update the relevant MCP view and [source catalog](/data/sources). Test failure isolation, missing data, timezone behavior, and rows that fall just beyond the cutoff.
+
+## Implementation
+
+- [`src/aipm/ingest/__init__.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/ingest/__init__.py)
+- [`src/aipm/resilience.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/resilience.py)
+- [`src/aipm/snapshot.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/snapshot.py)

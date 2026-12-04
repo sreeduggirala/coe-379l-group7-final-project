@@ -1,0 +1,74 @@
+---
+title: "Command reference"
+description: "Implemented entry points and their arguments."
+---
+
+Run Python commands with `uv run` from the repository root.
+
+## Snapshot builder
+
+```bash
+uv run python -m aipm.snapshot --as-of YYYY-MM-DD
+uv run python -m aipm.snapshot --live --only market_prices,fred --skip eia --out /tmp/snapshots
+```
+
+Choose `--as-of` or `--live`; `--only`/`--skip` are comma-separated module names. `--out` is a snapshot root, with the date appended by the writer.
+
+## Controller
+
+```bash
+uv run python -m aipm.controller --as-of YYYY-MM-DD --report
+uv run python -m aipm.controller --snapshot PATH --sources prices,macro --now UNIX_SECONDS
+```
+
+| Flag | Default / meaning |
+| --- | --- |
+| `--as-of` / `--snapshot` | Exactly one target required |
+| `--sources` | `prices,news,macro` |
+| `--no-checker` | Evaluation-only bypass, false by default |
+| `--now` | As-of date at 23:59:59 New York |
+| `--max-tool-rounds` | 8 |
+| `--temperature` | 0.0 |
+| `--out` | Repository `runs/` root |
+| `--report` | Also render default report output |
+
+## Reports
+
+```bash
+uv run python -m aipm.report PATH_TO_RUN.json --out /tmp/reports
+uv run python -m aipm.report --all runs/checker --out /tmp/reports
+```
+
+One positional run or `--all` directory is required. Batch rendering expects date directories directly under the supplied root.
+
+## Evaluation
+
+```bash
+uv run python eval/run_eval.py cases
+uv run python eval/run_eval.py collect --arms checker,baseline --reps 3
+uv run python eval/run_eval.py collect --snapshots snapshots/2026-11-20 --runs-dir /tmp/model-runs
+uv run python eval/run_eval.py runs --runs-dir /tmp/model-runs
+uv run python eval/run_eval.py ablation --runs-dir /tmp/model-runs --seed 0
+uv run python eval/run_eval.py labels eval/labels/rater_a.csv eval/labels/rater_b.csv
+```
+
+`collect` also accepts `--snapshots-root` and `--max-tool-rounds`. `ablation --force-sheet` overwrites an existing labeling sheet; omit it when preserving completed ratings.
+
+## Build and developer utilities
+
+```bash
+uv run python -m aipm.models
+uv run python scripts/llm_smoke.py
+uv run pytest -q
+cd lean
+lake build
+```
+
+For direct checker invocation, pass a complete request on stdin. For model hosting and standalone MCP commands, see [Modal](/models/modal) and [MCP](/mcp/overview).
+
+## Implementation
+
+- [`src/aipm/snapshot.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/snapshot.py)
+- [`src/aipm/controller.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/controller.py)
+- [`src/aipm/report.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/report.py)
+- [`eval/run_eval.py`](https://github.com/sreeduggirala/fable-macro/blob/main/eval/run_eval.py)

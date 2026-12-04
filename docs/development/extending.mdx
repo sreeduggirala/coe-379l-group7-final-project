@@ -1,0 +1,36 @@
+---
+title: "Extending the project"
+description: "Keep collection, contracts, tools, and proofs aligned."
+---
+
+## Add an allowed asset
+
+Update `config/portfolio.yaml` and the market-price source configuration. Ensure it has a fresh `PRICE:<ticker>` observation when held. Groups are labels; introducing a group does not introduce a risk limit. Test unknown/duplicate handling and prompt/report presentation.
+
+## Add a numerical feature
+
+Implement a pure helper in `features.py` with explicit units and observation-based lookback. Return no feature for insufficient or invalid data. Attach exact input IDs and a timestamp/class rule. Expose it in the appropriate MCP view and test arithmetic, edge cases, and evidence lookup.
+
+## Add a tool
+
+Implement a read-only function on the appropriate `MCPServer`, with a bounded response and parameter schema. Preserve snapshot envelope and evidence metadata. Test through the SDK in-memory client. Reassess controller schema/context overhead when adding large tools.
+
+## Add a publication rule
+
+This crosses several layers: update the declarative Lean predicate, executable reason logic, proofs, tests, wire `Reason` enum/types, Python oracle, report reason text, schemas, and injected evaluation cases. A new prompt instruction alone is not an enforced rule. Build Lean and run differential tests before claiming the rule is verified.
+
+## Change the contract
+
+`models.py` is the Python schema source; `lean/Aipm/Types.lean` mirrors the wire format. Keep externally tagged events and aliases aligned. Regenerate all six schemas, fixtures, and any changed sample runs. Strict extra-field rejection means ad hoc additions can break old records.
+
+## Change providers or models
+
+Separate a source's observation period from its availability time. Do not silently replace unknown release timestamps with fetch time for economic data. For models, smoke-test tool calls/structured output and record model/prompt changes separately from checker-policy changes in experiments.
+
+See [testing](/development/testing), [contracts](/reference/contracts), and the repository's `CONTRIBUTING.md` for existing contribution conventions.
+
+## Implementation
+
+- [`CONTRIBUTING.md`](https://github.com/sreeduggirala/fable-macro/blob/main/CONTRIBUTING.md)
+- [`src/aipm/models.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/models.py)
+- [`lean/Aipm/Types.lean`](https://github.com/sreeduggirala/fable-macro/blob/main/lean/Aipm/Types.lean)

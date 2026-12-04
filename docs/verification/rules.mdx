@@ -1,0 +1,37 @@
+---
+title: "Allocation and freshness rules"
+description: "The executable acceptance conditions and their edge cases."
+---
+
+The checker combines `allocReasons` and `freshReasons`. An empty combined reason list permits approval. The same checks run at publication.
+
+## Allocation
+
+For each weight, the asset must be in the configured universe, appear once, have an integer value from zero through `total_bps`, and the sum must not exceed `total_bps`. Integer shape is checked before Lean by strict Pydantic parsing; negative integers reach Lean and are rejected there.
+
+Implicit cash fills the remainder. Zero holdings and 100% cash are valid. A single 100% holding is valid. Groups impose no caps. A zero-bps entry still needs a known unique asset, but does not trigger the positive-holding price requirement.
+
+## Freshness
+
+- Every required key must have an input in the selected checker snapshot.
+- Every asset held at positive weight must have a `PRICE:<asset>` input.
+- Every selected input must be nonfuture and within its configured class age limit.
+- Every cited ID must exist and refer to a fresh input.
+
+Classes without configured limits fail closed. Exactly-at-limit inputs pass. All selected inputs are checked, not every historical row on disk.
+
+## Snapshot selection
+
+`CheckerSnapshot.from_manifest()` chooses the latest observation for each required key, latest price for every positive holding, and every cited input. It deduplicates by ID and sorts the result. Missing values remain absent so Lean can report the appropriate reasons.
+
+This allows a feature to use old history without forcing every historical observation to be fresh. It also means citing an old observation explicitly can cause rejection even when a fresh latest observation of the same series exists.
+
+## Evidence and date limits
+
+The contract validates `Candidate.as_of` as an ISO date, but the formal allocation/freshness predicates do not prove semantic agreement between that date, rationale text, and market facts. Empty evidence is allowed. The checker establishes ID membership and freshness, not whether prose faithfully describes a source.
+
+## Implementation
+
+- [`lean/Aipm/Allocation.lean`](https://github.com/sreeduggirala/fable-macro/blob/main/lean/Aipm/Allocation.lean)
+- [`lean/Aipm/Freshness.lean`](https://github.com/sreeduggirala/fable-macro/blob/main/lean/Aipm/Freshness.lean)
+- [`src/aipm/models.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/models.py)

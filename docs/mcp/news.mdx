@@ -1,0 +1,29 @@
+---
+title: "News tool reference"
+description: "Four tools for headlines, Fed communications, regulation, and catalysts."
+---
+
+| Tool | Parameters | Result / limits |
+| --- | --- | --- |
+| `get_headlines` | `since: str \| None`, `sources: list[str] \| None`, `limit=15` | Newest-first headlines and available feeds; maximum 30 items |
+| `get_fed_communications` | `limit=15` | Items with `NEWS:FED`; maximum 30 |
+| `get_regulatory` | `since: str \| None`, `limit=15` | Federal Register/Congress documents and sanctions; maximum 30 per list |
+| `get_calendar` | `days_ahead=30` | Events through requested horizon, clamped to 0–60 days; maximum 30 items |
+
+`since` uses `YYYY-MM-DD` and filters document/headline dates. Unknown source names and malformed dates are tool errors. The sanctions list returned by `get_regulatory` is limited separately and is not filtered by the document `since` condition.
+
+```json
+{"name": "news__get_headlines", "arguments": {"since": "2026-11-16", "limit": 10}}
+```
+
+## Interpretation
+
+Headlines are leads accompanied by short teasers, not full-text research. Tool summaries are cut to 200 characters. Fed communications share a required key, but individual observations have distinct IDs.
+
+Calendar event dates can be in the future while their reference timestamp is the snapshot cutoff. Earnings dates are estimates. OFAC delta dates represent observation by the collector rather than a verified original effective date.
+
+Historical RSS coverage depends on what the feed still returned when collection ran. Inspect manifest notes and actual rows before attributing any measured explanation difference to the news source. No source-ablation result should assume uniform historical coverage.
+
+## Implementation
+
+- [`src/aipm/mcp_servers/news.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/mcp_servers/news.py)

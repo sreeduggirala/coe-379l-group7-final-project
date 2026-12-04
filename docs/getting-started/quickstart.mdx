@@ -1,0 +1,84 @@
+---
+title: "Quickstart"
+description: "Reproduce the checker experiment offline, then run one allocation against a model endpoint."
+---
+
+Run every command from the repository root unless a step changes directory. Complete [installation](/getting-started/installation) first.
+
+<Steps>
+  <Step title="Build the checker">
+    ```bash
+    uv sync --locked
+    cd lean && lake build && cd ..
+    ```
+  </Step>
+  <Step title="Reproduce the offline safety experiment">
+    ```bash
+    uv run python eval/run_eval.py cases
+    ```
+    This needs the Lean binary but no model endpoint and no provider keys. It evaluates the 40 committed cases in `eval/failure_cases/` and `eval/valid_cases/` with Lean and the Python oracle, then regenerates `eval/results/summary.md`, `cases.csv`, and `invalid_publication_rate.svg`. Latency figures vary by machine. Read the [case protocol](/evaluation/injected-cases) before interpreting them.
+  </Step>
+  <Step title="Configure a model endpoint">
+    <Tabs>
+      <Tab title="Ollama (local)">
+        ```bash
+        ollama pull qwen3:8b
+        OLLAMA_CONTEXT_LENGTH=16384 ollama serve
+        ```
+        ```dotenv .env
+        LLM_BASE_URL=http://localhost:11434/v1
+        LLM_MODEL=qwen3:8b
+        LLM_API_KEY=ollama
+        LLM_THINKING_CONTROL=reasoning_effort
+        LLM_CONTEXT_TOKENS=16384
+        ```
+      </Tab>
+      <Tab title="Modal + vLLM">
+        ```bash
+        uv run modal deploy deploy/vllm_qwen.py
+        ```
+        ```dotenv .env
+        LLM_BASE_URL=https://<workspace>--aipm-vllm-qwen3-serve.modal.run/v1
+        LLM_MODEL=Qwen/Qwen3-8B
+        LLM_API_KEY=<the VLLM_API_KEY in the aipm-vllm secret>
+        ```
+        See [Modal and vLLM](/models/modal) for the one-time secret setup.
+      </Tab>
+    </Tabs>
+  </Step>
+  <Step title="Smoke-test the endpoint">
+    ```bash
+    uv run python scripts/llm_smoke.py
+    ```
+    The script checks a tool-call round trip and a schema-constrained `Candidate` reply. It exits non-zero on failure. See [smoke test](/models/smoke-test).
+  </Step>
+  <Step title="Replay a committed snapshot">
+    ```bash
+    uv run python -m aipm.controller --as-of 2026-11-20 --report
+    ```
+    The run is written to `runs/2026-11-20/<run_id>.json` and the report to `reports/2026-11-20/<run_id>.html` and `.md`. The CLI prints a JSON summary with `run_id`, `final_state`, `reasons`, `published`, the oracle verdict, weights, tool-call count, and the report path. It exits `0` when published, `1` when rejected, and `2` on a configuration error.
+  </Step>
+</Steps>
+
+A rejected run is a valid outcome. Missing or stale required inputs cannot be argued away by a persuasive rationale. Inspect `checker`, `reasons`, `checker_error`, `errors`, and the manifest's `coverage_notes`. See [reason codes](/reference/reasons).
+
+<Note>
+The controller judges a snapshot at 23:59:59 America/New_York on its own `as_of` date, not at the current time. Pass `--now <unix-seconds>` to judge freshness at a different instant.
+</Note>
+
+## Build new data
+
+```bash
+uv run python -m aipm.snapshot --live --out /tmp/aipm-snapshots
+```
+
+This calls external providers with your configured keys. Writing a date replaces every file in that date's directory, so use a separate `--out` root while experimenting. See [snapshots](/data/snapshots) and [daily operation](/operations/daily-run).
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Controller" icon="gears" href="/agent/controller">How the tool loop, retries, and checker call fit together.</Card>
+  <Card title="MCP tools" icon="toolbox" href="/mcp/overview">The 16 tools the model can call.</Card>
+  <Card title="Reports" icon="file-lines" href="/agent/reports">What a published and a rejected report show.</Card>
+  <Card title="Commands" icon="terminal" href="/reference/commands">Every CLI entry point and flag.</Card>
+</CardGroup>

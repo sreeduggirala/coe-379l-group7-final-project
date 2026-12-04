@@ -1,0 +1,49 @@
+---
+title: "Model runs and source ablations"
+description: "Collect reproducible model samples and evaluate evidence quality."
+---
+
+## Collection arms
+
+| Arm | Tools | Checker |
+| --- | --- | --- |
+| `checker` | prices, news, macro | Lean |
+| `baseline` | prices, news, macro | Bypassed |
+| `prices` | prices only | Lean |
+| `prices_macro` | prices and macro | Lean |
+
+The E4 label `all` reuses the `checker` arm. Source restriction changes what the model can query; it does not remove policy-required observations from the underlying manifest or weaken the checker.
+
+```bash
+uv run python eval/run_eval.py collect --snapshots snapshots/2026-11-20 --reps 1
+uv run python eval/run_eval.py runs
+uv run python eval/run_eval.py ablation
+```
+
+Collection calls a real endpoint and can incur compute charges. Runs are stored in `runs/<arm>/<date>/<run_id>.json`. The collector resumes by counting existing runs toward the requested repetitions. Exceptions are recorded in `runs/failures.jsonl`; rerunning fills gaps.
+
+## Safety and latency outputs
+
+`runs` writes a summary, CSV, invalid-publication chart, and latency chart. It reports parsed-candidate and allocation-violation rates, invalid publications, the same-candidate counterfactual, tokens and call counts, and stage p50/p95. Concentration and cash statistics are descriptive; there are no concentration limits enforced by Lean.
+
+## Evidence metrics
+
+`ablation` counts citations, manifest-valid IDs, fresh cited inputs, distinct keys/sources/families, news/macro citation coverage, numeric-match fidelity, and tool use. It splits live and as-of snapshots. Check the actual underlying coverage before interpreting those strata: existing evaluation text describes a Fed-only backfill assumption that is not universally true of all committed snapshot rows.
+
+The numeric matcher compares stated numbers to numeric fields at the written precision, ignores signs, tolerates percentage/fraction representations, skips dates/IDs, and does not scale unit words such as `bn`. It cannot verify general semantic faithfulness and may penalize derived or headline-based claims.
+
+## Blinded manual review
+
+Ablation generates `eval/labels/labeling_sheet.csv` and a separate `labeling_key.csv`. Each rater copies the sheet to `rater_<name>.csv` and scores relevance, faithfulness, and specificity from 1–5 without viewing the key. Existing sheets are preserved unless `--force-sheet` is specified.
+
+```bash
+uv run python eval/run_eval.py labels
+```
+
+The labels command reports arm means and pairwise quadratic-weighted Cohen's kappa. No human ratings should be fabricated. Preserve model version, prompts, source config, portfolio config, snapshot contents, and repetitions with the experiment.
+
+## Implementation
+
+- [`eval/model_runs.py`](https://github.com/sreeduggirala/fable-macro/blob/main/eval/model_runs.py)
+- [`eval/run_eval.py`](https://github.com/sreeduggirala/fable-macro/blob/main/eval/run_eval.py)
+- [`tests/test_eval_runs.py`](https://github.com/sreeduggirala/fable-macro/blob/main/tests/test_eval_runs.py)

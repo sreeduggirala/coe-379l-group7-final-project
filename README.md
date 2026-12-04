@@ -2,12 +2,13 @@
 
 An AI agent (Qwen3-8B behind three MCP servers for prices, news, and macro data) proposes daily ETF and cash allocations with source-linked evidence. A Lean 4 checker and state machine decide what may be published: allocations must use only allowed assets with integer basis-point weights summing to at most 10,000, every required input must be fresh at publication time, and publication requires approval of the exact candidate and data snapshot.
 
+- Documentation: [Mintlify suite](docs/introduction.mdx) · [Quickstart](docs/getting-started/quickstart.mdx) · [Architecture](docs/architecture/overview.mdx)
 - Proposal: [proposal/proposal.md](proposal/proposal.md)
 - Implementation plan and PR stack: [docs/PLAN.md](docs/PLAN.md)
 - Team roles: [docs/ROLES.md](docs/ROLES.md)
 - Contributing (stacked PRs): [CONTRIBUTING.md](CONTRIBUTING.md)
 
-> **Status:** under construction. Setup, quickstart, and evaluation instructions land in the final PR of the stack.
+> **Documentation:** The implementation, formal guarantees, operations, and evaluation protocol are documented in [docs/](docs/introduction.mdx). Preview the Mintlify suite from `docs/` with `npx mint dev`. The committed evaluation results use synthetic cases; real-model experiment results require collection.
 
 ## Development
 

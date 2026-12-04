@@ -1,0 +1,61 @@
+---
+title: "Data contracts and schemas"
+description: "The model-facing, snapshot, checker, and run-record formats."
+---
+
+All Python contracts inherit strict extra-field rejection. Six JSON schemas are generated from `models.py`:
+
+| Schema | Purpose |
+| --- | --- |
+| `portfolio_config.schema.json` | Universe groups, total, freshness days, required keys |
+| `candidate.schema.json` | Model proposal |
+| `snapshot_manifest.schema.json` | Citable observations and snapshot metadata |
+| `checker_request.schema.json` | Config plus externally tagged event list |
+| `checker_response.schema.json` | Final workflow state, reasons, trace |
+| `run_result.schema.json` | Complete controller outcome and telemetry |
+
+```bash
+uv run python -m aipm.models
+```
+
+## Candidate
+
+```json
+{
+  "as_of": "2026-11-20",
+  "weights": [{"asset": "SPY", "bps": 2500}],
+  "rationale": "Synthetic contract example only.",
+  "evidence": []
+}
+```
+
+This illustrates shape, not a valid publication: required snapshot data must still satisfy policy. `weights` is a list of strict integer bps values; `evidence` is a list of `{input_id, claim}` objects. `as_of` must parse as an ISO date. Negative weights parse but fail Lean; floats fail shape validation. No state/approval field is allowed.
+
+## Manifest and checker snapshot
+
+A manifest records `snapshot_id`, `as_of`, `created_at`, `mode`, `coverage_notes`, and `inputs`. Each input has `id`, `key`, freshness `cls`, timezone-aware `observed_at`, `source`, `source_url`, `sha256`, and optional `period`.
+
+The smaller checker input retains only ID, key, class, integer Unix observation seconds, and hash. `CheckerSnapshot` holds a snapshot ID plus selected inputs. `CheckerConfig` holds `universe`, `total_bps`, class/second limits, and required keys. Lean uses a field named `assets` internally because `universe` is a keyword, with JSON mapped back to `universe`.
+
+## Events
+
+| Event tag | Body |
+| --- | --- |
+| `collected` | `snapshot` |
+| `analyzed` | `candidate` |
+| `validate` | `now` |
+| `publish` | `candidate`, `snapshot`, `now` |
+| `fail` | `reason` |
+
+The Python `validate_` field serializes as `validate`. Preserve aliases when constructing request JSON. Lean derives event JSON instances matching this externally tagged format.
+
+## Response
+
+`CheckerResponse` has `final_state`, a reason list, and trace rows containing `event`, `state`, and `reasons`. States are `collecting`, `analyzing`, `validating`, `approved`, `published`, and `rejected`. A terminal-state trace reason can differ from the final-state reasons. See [workflow semantics](/verification/workflow).
+
+## Implementation
+
+- [`src/aipm/models.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/models.py)
+- [`lean/Aipm/Types.lean`](https://github.com/sreeduggirala/fable-macro/blob/main/lean/Aipm/Types.lean)
+- [`schemas/candidate.schema.json`](https://github.com/sreeduggirala/fable-macro/blob/main/schemas/candidate.schema.json)
+- [`schemas/checker_request.schema.json`](https://github.com/sreeduggirala/fable-macro/blob/main/schemas/checker_request.schema.json)

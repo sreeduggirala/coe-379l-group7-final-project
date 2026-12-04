@@ -1,0 +1,36 @@
+---
+title: "Artifacts and reproducibility"
+description: "Preserve enough context to replay and explain a result."
+---
+
+| Artifact | Location | Persistence behavior |
+| --- | --- | --- |
+| Frozen snapshot | `snapshots/<date>/` | Same-date rebuild replaces files |
+| Single-run JSON | `runs/<date>/<run_id>.json` | Unique run IDs; `runs/` is git-ignored |
+| Evaluation runs | `runs/<arm>/<date>/<run_id>.json` | Resumable collection counts existing runs |
+| Batch failures | `runs/failures.jsonl` | Collector exception records |
+| Rendered report | `reports/<date>/<run_id>.{html,md}` | Regeneration overwrites that output |
+| Report index | `reports/index.{json,html}` | Upsert by run ID, newest first |
+| Case experiment | `eval/results/` | Generated from committed fixture cases |
+| Human labels | `eval/labels/` | Separate blinded sheet and arm key |
+
+## What a run does not embed
+
+A `RunResult` contains candidate, verdicts, timestamps, tool arguments/returned IDs, aggregate usage, latency, and errors. It does not contain full raw tool replies, all snapshot rows, full portfolio/source YAML, prompt text, endpoint URL, dependency lockfile, or an exact model-weight digest.
+
+A durable experiment bundle therefore needs more than the JSON file. Preserve the referenced snapshot directory and code revision, config and prompts, environment versions, model identifier/revision, and run command. Do not include secrets in shared artifacts.
+
+## Moving an archive
+
+`run.snapshot_dir` is a stored filesystem path. Reports use that path to load citation metadata. Moving the run alone can break report regeneration even when the decision JSON remains intact. Preserve relative layout or use the Python rendering interface with the corresponding manifest supplied explicitly.
+
+## Concurrency
+
+Snapshot writing and report-index upserts are ordinary filesystem operations without cross-process locking or a transactional database. Concurrent same-directory writers can race. Use separate directories or serialize jobs. Lean's per-run terminal-state property is not a global idempotency guarantee for filesystem publication.
+
+## Implementation
+
+- [`src/aipm/models.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/models.py)
+- [`src/aipm/report.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/report.py)
+- [`eval/model_runs.py`](https://github.com/sreeduggirala/fable-macro/blob/main/eval/model_runs.py)
+- [`.gitignore`](https://github.com/sreeduggirala/fable-macro/blob/main/.gitignore)

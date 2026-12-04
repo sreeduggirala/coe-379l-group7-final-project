@@ -1,0 +1,67 @@
+---
+title: "Repository map"
+description: "Locate every runtime, formal, configuration, and evaluation component."
+---
+
+## Runtime package (`src/aipm/`)
+
+| Path | Purpose | Guide |
+| --- | --- | --- |
+| `__init__.py` | Package marker | |
+| `config.py` | `REPO_ROOT`, `.env` loading, `load_sources()`, `require_env()` | [Environment](/configuration/environment) |
+| `models.py` | Pydantic contracts, `load_portfolio_config()`, schema export | [Contracts](/reference/contracts) |
+| `ingest/__init__.py` | `REGISTRY` of 18 modules and `fetcher()` | [Ingestion](/data/ingestion) |
+| `ingest/*.py` | One fetcher per provider | [Source catalog](/data/sources) |
+| `resilience.py` | `with_retries()` retry and backoff helper | [Retries](/data/resilience) |
+| `snapshot.py` | Normalizers, lag rules, `ROUTES`, manifest selection, writer, CLI | [Snapshots](/data/snapshots) |
+| `features.py` | Price, macro, and curve features | [Features](/data/features) |
+| `mcp_servers/__init__.py` | `SERVERS` name-to-module map | [MCP overview](/mcp/overview) |
+| `mcp_servers/_store.py` | `Store`, freshness envelope, compact JSON | [Snapshot store](/mcp/store) |
+| `mcp_servers/prices.py`, `news.py`, `macro.py` | The 16 tools | [Prices](/mcp/prices), [News](/mcp/news), [Macro](/mcp/macro) |
+| `mcp_servers/README.md` | Server notes and reply sizes | [MCP overview](/mcp/overview) |
+| `llm.py` | `LLMSettings`, `chat()`, thinking control, tool plumbing | [Model client](/models/client) |
+| `controller.py` | Orchestration, context budget, retries, run record, CLI | [Controller](/agent/controller) |
+| `checker.py` | Lean subprocess bridge and request builders | [Checker bridge](/verification/bridge) |
+| `oracle.py` | Independent Python implementation of the Lean rules | [Python oracle](/verification/oracle) |
+| `report.py` | View model, escaping, rendering, index, CLI | [Reports](/agent/reports) |
+| `templates/` | `report.html`, `report.md.j2`, `index.html`, `_style.html` | [Templates](/agent/templates) |
+
+## Formal core (`lean/`)
+
+| Path | Purpose | Guide |
+| --- | --- | --- |
+| `lakefile.toml`, `lean-toolchain`, `lake-manifest.json` | Build config, Lean `v4.36.0` | [Lean overview](/verification/overview) |
+| `Aipm.lean` | Library root importing every module | [Lean overview](/verification/overview) |
+| `Aipm/Types.lean` | Wire types and JSON instances | [Lean types](/verification/types) |
+| `Aipm/Allocation.lean`, `Aipm/Freshness.lean` | Specifications and executable checkers | [Rules](/verification/rules) |
+| `Aipm/Workflow.lean` | `checkAll`, `step`, `Reachable`, `run`, `run_fst` | [State machine](/verification/workflow) |
+| `Aipm/Proofs/*.lean` | Soundness, completeness, invariants, axiom audit | [Guarantees](/verification/guarantees) |
+| `Aipm/Tests.lean` | Build-time `#guard` checks | [Lean tests](/verification/tests) |
+| `Main.lean` | The `aipm-check` executable | [Checker bridge](/verification/bridge) |
+
+## Configuration, prompts, contracts
+
+| Path | Purpose | Guide |
+| --- | --- | --- |
+| `config/portfolio.yaml` | Universe, `total_bps`, freshness limits, required keys | [Portfolio policy](/configuration/portfolio) |
+| `config/sources.yaml` | Provider series, feeds, tickers, markets | [Source config](/configuration/sources) |
+| `config/calendar.yaml` | Hand-maintained FOMC and macro release dates | [Calendar config](/configuration/calendar) |
+| `prompts/system.md`, `analyze.md`, `final.md` | Model instructions | [Prompts](/agent/prompts) |
+| `schemas/*.schema.json` | Six JSON schemas generated from `models.py` | [JSON schemas](/reference/schemas) |
+| `.env.example` | Template for `.env` | [Environment](/configuration/environment) |
+
+## Models, evaluation, tests, data
+
+| Path | Purpose | Guide |
+| --- | --- | --- |
+| `deploy/vllm_qwen.py` | Modal app serving Qwen3-8B on vLLM | [Modal and vLLM](/models/modal) |
+| `scripts/llm_smoke.py` | Endpoint tool-call and structured-output probe | [Smoke test](/models/smoke-test) |
+| `eval/build_cases.py`, `eval/run_eval.py`, `eval/model_runs.py` | Case generator, harness CLI, model-run analysis | [Evaluation](/evaluation/overview) |
+| `eval/failure_cases/`, `eval/valid_cases/` | 30 and 10 committed case files | [Case catalog](/evaluation/case-catalog) |
+| `eval/results/` | Committed `summary.md`, `cases.csv`, `invalid_publication_rate.svg` | [Results](/evaluation/results) |
+| `tests/`, `tests/fixtures/` | 269 offline tests, synthetic fixtures, builders | [Testing](/development/testing) |
+| `snapshots/` | 20 committed as-of snapshots | [Snapshots](/data/snapshots) |
+| `reports/samples/` | Two synthetic sample reports | [Reports](/agent/reports) |
+| `runs/` | Run records (git-ignored) | [Artifacts](/operations/artifacts) |
+| `.github/workflows/ci.yml` | `python` and `lean` CI jobs | [Testing](/development/testing) |
+| `proposal/`, `docs/*.md`, `CONTRIBUTING.md` | Original scope and planning | [Project context](/reference/project-context) |

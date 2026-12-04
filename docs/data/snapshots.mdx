@@ -1,0 +1,53 @@
+---
+title: "Frozen snapshots"
+description: "Build, inspect, and preserve the data used by one allocation run."
+---
+
+```bash
+uv run python -m aipm.snapshot --as-of 2026-11-20 --out /tmp/aipm-backfill
+uv run python -m aipm.snapshot --live --only market_prices,fred,rss_wires --out /tmp/aipm-live
+```
+
+`--as-of` and `--live` are mutually exclusive. `--only` and `--skip` take comma-separated registry names. Unknown names and future as-of dates fail argument validation. A partial snapshot may build successfully but fail the publication policy.
+
+## Build phases
+
+`fetch_module()` makes provider requests. `build_snapshot()` is a pure transform over supplied DataFrames: normalize, filter by cutoff, trim history, compute features, select citable observations, and produce a manifest. `write_snapshot()` persists the result.
+
+<Warning>
+`write_snapshot()` removes existing files in the target date directory before writing. Use a distinct `--out` root for a rebuild or experiment when an earlier snapshot is referenced by runs or reports.
+</Warning>
+
+## Files
+
+| File | Contents |
+| --- | --- |
+| `manifest.json` | Snapshot identity, mode, creation time, coverage notes, citable input metadata |
+| `prices.csv` | Source, ticker, date, close, adjusted close, volume, input ID |
+| `macro.csv` | Series, observation period, value, metadata, release basis and observed time |
+| `positioning.csv` | Wide CFTC positions and open interest by market/report/date |
+| `crypto.csv` | Metric, entity, date, value, unit, provider |
+| `movers.csv` | Direction, rank, ticker, price, percentage move, volume |
+| `news.jsonl` | Feed, headline, link, publication time, summary |
+| `calendar.jsonl` | Event category, date, title, detail, provider |
+| `sanctions.jsonl` | List, entity, program, action, observed action date |
+| `features.json` | Computed numerical features and contributing input IDs |
+
+Files with no retained data may be absent. The manifest and features file are written regardless. The data files contain history beyond the subset that is citable.
+
+## Manifest identities
+
+A series `key`, such as `PRICE:SPY`, differs from an observation `id`, such as `PRICE:SPY@2026-11-20`. An input includes its class, UTC `observed_at`, source module, source URL, SHA-256 metadata, and optional reference period. Snapshot IDs follow `<date>-live` or `<date>-asof`.
+
+For prices, macro, positioning, and crypto, the manifest includes the latest observation per key even if stale, plus observations inside the freshness window. Every retained news, calendar, sanctions, and mover row is citable; all generated features are included. The checker later selects required inputs, held-asset prices, and cited observations from this manifest.
+
+## Retained context
+
+Price history is capped at 260 rows per ticker; daily macro history uses two years and other macro history five years. News retains 30 days, CFTC 26 weeks, and crypto 90 days. These retention horizons are separate from freshness limits. A retained row can be noncitable history or stale context.
+
+Hashes are computed from normalized payloads before persisted CSV rounding. They are not a simple checksum of the on-disk file bytes. Readers currently trust manifest metadata; see [integrity limits](/architecture/trust-boundaries).
+
+## Implementation
+
+- [`src/aipm/snapshot.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/snapshot.py)
+- [`src/aipm/models.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/models.py)

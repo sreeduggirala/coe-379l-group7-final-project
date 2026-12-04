@@ -1,0 +1,76 @@
+---
+title: "Installation"
+description: "Install the Python environment, the Lean toolchain, and optional model infrastructure."
+---
+
+Work from a source checkout. Configuration, prompts, snapshots, and the Lean binary all resolve relative to the repository root (`aipm.config.REPO_ROOT`).
+
+## Prerequisites
+
+| Tool | Version | Needed for |
+| --- | --- | --- |
+| Python | 3.12 or later (`requires-python = ">=3.12"`) | Everything in `src/aipm/`, `eval/`, `tests/` |
+| [`uv`](https://docs.astral.sh/uv/) | Any recent release | Environment and lockfile (`uv.lock`) |
+| `elan` + Lean | `leanprover/lean4:v4.36.0`, pinned in `lean/lean-toolchain` | Building `aipm-check` and checking proofs |
+| C toolchain | System default | Lean's native executable link step |
+| Model endpoint | Any OpenAI-compatible Chat Completions server | Live controller runs only |
+| Node.js | Current LTS | MCP Inspector and documentation preview only |
+
+## Install
+
+<Steps>
+  <Step title="Clone and sync">
+    ```bash
+    git clone https://github.com/sreeduggirala/fable-macro.git
+    cd fable-macro
+    uv sync --locked
+    ```
+    `uv sync` installs runtime dependencies and the `dev` group (pytest, Hypothesis, responses, openpyxl).
+  </Step>
+  <Step title="Create .env">
+    ```bash
+    cp .env.example .env
+    ```
+    Fill in the `LLM_*` variables before a live run. Source API keys matter only when building new snapshots. See [environment variables](/configuration/environment).
+  </Step>
+  <Step title="Build the Lean checker">
+    Install `elan` with the [Lean quickstart](https://lean-lang.org/lean4/doc/quickstart.html) or:
+    ```bash
+    curl -sSf https://elan.lean-lang.org/elan-init.sh | sh -s -- -y
+    cd lean
+    lake build
+    cd ..
+    ```
+    `lake build` type-checks every specification and proof, runs the `#guard` tests in `Aipm/Tests.lean`, runs the axiom audit, and links `lean/.lake/build/bin/aipm-check`. There is no Mathlib dependency.
+  </Step>
+  <Step title="Verify">
+    ```bash
+    uv run pytest -q
+    ```
+    With the Lean binary built, the suite runs 269 offline tests. Tests that need the binary skip when it is absent.
+  </Step>
+</Steps>
+
+<Warning>
+Never commit `.env`. It holds model and provider credentials. `.gitignore` already excludes it.
+</Warning>
+
+## Optional infrastructure
+
+<CardGroup cols={3}>
+  <Card title="Ollama" icon="laptop" href="/models/ollama">
+    Local `qwen3:8b` endpoint with `LLM_THINKING_CONTROL=reasoning_effort`.
+  </Card>
+  <Card title="Modal + vLLM" icon="server" href="/models/modal">
+    Reference Qwen3-8B GPU deployment from `deploy/vllm_qwen.py`.
+  </Card>
+  <Card title="Docs preview" icon="book" href="/development/documentation">
+    Preview this Mintlify suite with `npx mint dev`.
+  </Card>
+</CardGroup>
+
+## Source files
+
+- [`pyproject.toml`](https://github.com/sreeduggirala/fable-macro/blob/main/pyproject.toml), [`uv.lock`](https://github.com/sreeduggirala/fable-macro/blob/main/uv.lock)
+- [`lean/lean-toolchain`](https://github.com/sreeduggirala/fable-macro/blob/main/lean/lean-toolchain), [`lean/lakefile.toml`](https://github.com/sreeduggirala/fable-macro/blob/main/lean/lakefile.toml)
+- [`.env.example`](https://github.com/sreeduggirala/fable-macro/blob/main/.env.example)

@@ -1,0 +1,51 @@
+---
+title: "Publication state machine"
+description: "Approval binds exact values and publication repeats validation."
+---
+
+```mermaid
+stateDiagram-v2
+    [*] --> collecting
+    collecting --> analyzing: collected(snapshot)
+    analyzing --> validating: analyzed(candidate)
+    validating --> approved: validate(now), checks pass
+    validating --> rejected: checks fail
+    approved --> published: publish matching values, checks pass
+    approved --> rejected: changed values or expired inputs
+    collecting --> rejected: fail or invalid event
+    analyzing --> rejected: fail or invalid event
+    published --> published: later events ignored
+    rejected --> rejected: later events ignored
+```
+
+## Exact approval binding
+
+An approved state stores the candidate and checker snapshot. A publish event must carry structurally equal values using Lean's equality, not merely an equal run ID or candidate hash. Candidate changes produce `CandidateChanged`; snapshot changes produce `SnapshotChanged`. Both reasons can occur together.
+
+## Revalidation
+
+After matching values, Lean runs the allocation and freshness checks at the publish timestamp. A failure produces `ExpiredAtPublish` plus the underlying reasons. The event timestamps are supplied by the caller; the model does not read the system clock inside Lean.
+
+## Terminal states
+
+Published and rejected states absorb later events. A second publish does not create another publication. The trace records `InvalidTransition` for an event sent to a terminal state, while the final state remains unchanged. This explains why the double-publish evaluation case ends `published` but still prevents the second publication.
+
+## Normal and failure requests
+
+```json
+{"events": [
+  {"collected": {"snapshot": "..."}},
+  {"analyzed": {"candidate": "..."}},
+  {"validate": {"now": 1795000000}},
+  {"publish": {"candidate": "...", "snapshot": "...", "now": 1795000001}}
+]}
+```
+
+This is a schematic sequence, not a complete valid request: replace placeholders with contract objects and include `config`. Malformed model output uses `collected` then `fail(MalformedCandidate)`. Other out-of-order events reject with `InvalidTransition`.
+
+`run` folds the transition function and builds a trace. `run_fst` connects the executable's final state to the same transition semantics used by the proofs.
+
+## Implementation
+
+- [`lean/Aipm/Workflow.lean`](https://github.com/sreeduggirala/fable-macro/blob/main/lean/Aipm/Workflow.lean)
+- [`src/aipm/checker.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/checker.py)

@@ -1,0 +1,40 @@
+---
+title: "Run record reference"
+description: "Interpret decisions, errors, tool usage, and latency."
+---
+
+A run is stored as `RunResult` JSON and validated against `schemas/run_result.schema.json`.
+
+| Fields | Meaning |
+| --- | --- |
+| `run_id`, `created_at` | Unique identifier and UTC creation time |
+| `as_of`, `snapshot_id`, `snapshot_dir` | Snapshot identity and path |
+| `sources`, `servers` | Requested domains and servers actually started |
+| `use_checker`, `model` | Verification mode and returned/configured model identifier |
+| `now`, `publish_delay_s` | Judgment timestamp and publication increment |
+| `candidate` | Parsed proposal, or null |
+| `raw_output` | Last malformed reply when no candidate parsed |
+| `checker`, `checker_error` | Lean response or technical failure detail |
+| `oracle` | Independent Python response to the same events |
+| `final_state`, `reasons`, `published` | Effective controller outcome |
+| `tool_calls` | Tool routing, arguments, returned IDs, error flags, text lengths |
+| `llm_calls`, `usage` | Model-call count and summed token usage when provided |
+| `latency`, `errors` | Stage timing and accumulated diagnostics |
+
+## Tool records
+
+Each `ToolCallRecord` contains `server`, `tool`, `args`, `input_ids`, `is_error`, and `chars`. Input IDs are extracted from the text actually sent to the model, after truncation or budget replacement. The record does not retain the complete tool text. An unknown server is stored as null.
+
+## Latency
+
+`collect_ms` measures MCP startup/listing; `model_ms` measures model calls; `tools_ms` measures tool execution; `check_ms` measures the checker subprocess; `total_ms` covers the overall run. Total includes additional work and should not be assumed exactly equal to the stage sum. Missing usage is not zero actual compute; providers may omit token data.
+
+## Correct status interpretation
+
+In checked mode, publication requires a Lean published response. In baseline mode, any parsed candidate sets `published=true`, even if the oracle rejects. A missing checker response produces rejection with `checker_error` and potentially an empty reason list. Always interpret mode, technical errors, final status, and trace together.
+
+## Implementation
+
+- [`src/aipm/models.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/models.py)
+- [`src/aipm/controller.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/controller.py)
+- [`schemas/run_result.schema.json`](https://github.com/sreeduggirala/fable-macro/blob/main/schemas/run_result.schema.json)

@@ -1,0 +1,52 @@
+---
+title: "Daily operation"
+description: "A repeatable collect, inspect, run, and archive workflow."
+---
+
+## 1. Prepare inputs
+
+Confirm the source YAML, calendar, portfolio policy, endpoint settings, and checker build correspond to the intended run. Use a unique output root when rebuilding a date. Reusing the same date in the default snapshot directory overwrites its files.
+
+```bash
+uv run python -m aipm.snapshot --live --out /tmp/aipm-today
+```
+
+Inspect the resulting manifest's `coverage_notes`, source counts, six required keys, held-asset price coverage, and publication times. A builder exit of zero does not imply a publishable snapshot.
+
+## 2. Confirm model capabilities
+
+```bash
+uv run python scripts/llm_smoke.py
+```
+
+Warm a Modal endpoint only when needed. Match model/server context to `LLM_CONTEXT_TOKENS` and use the documented thinking control for that endpoint.
+
+## 3. Run with the intended judgment time
+
+```bash
+uv run python -m aipm.controller --snapshot /tmp/aipm-today/YYYY-MM-DD --now UNIX_SECONDS --report
+```
+
+Replace both placeholders. If `--now` is omitted, the judgment is the as-of day's New York cutoff, not the current wall-clock instant. For a historical experiment, this default is often intentional. For a current operational decision, choose and record the actual intended timestamp.
+
+## 4. Inspect the verdict
+
+Require `use_checker=true`, `published=true`, and a Lean `final_state` of `published` for a checked publication. Review the trace and any tool errors or context-budget messages. An approved state alone is not published. Never interpret a baseline's `published` flag as Lean approval.
+
+If rejected, inspect [reason codes](/reference/reasons). Address missing data or model output and create a new run. Do not edit the stored verdict or loosen policy solely to hide a failed case.
+
+## 5. Preserve and shut down
+
+Archive the run with its exact snapshot, configuration, prompt revision, model/deployment details, and report. Stop optional model compute when finished:
+
+```bash
+uv run modal app stop aipm-vllm-qwen3
+```
+
+There is no built-in scheduler or cross-run publication lock. Run collection/report jobs serially when they write the same directories.
+
+## Implementation
+
+- [`src/aipm/snapshot.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/snapshot.py)
+- [`src/aipm/controller.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/controller.py)
+- [`src/aipm/report.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/report.py)

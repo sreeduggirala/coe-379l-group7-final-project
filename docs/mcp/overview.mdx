@@ -1,0 +1,40 @@
+---
+title: "MCP servers"
+description: "Read-only snapshot tools over the Model Context Protocol."
+---
+
+The prices, news, and macro servers use the official Python MCP SDK v2 `MCPServer` interface and stdio transport. They load one snapshot directory and do not call providers. The model receives broader context through tools than Lean's selected required/held/cited metadata subset.
+
+```bash
+AIPM_SNAPSHOT=snapshots/2026-11-20 uv run python -m aipm.mcp_servers.prices
+```
+
+Replace `prices` with `news` or `macro` for the other servers. The controller starts and closes these subprocesses automatically. Standalone startup requires `AIPM_SNAPSHOT` containing `manifest.json`.
+
+## Response envelope
+
+Tools return compact JSON text containing `snapshot_id`, `as_of`, and `reference_time`. Observation items generally carry `input_id`, UTC `observed_at`, `age_d`, `stale`, and `citable`. An item without a usable timestamp may only carry an ID and `citable: false`.
+
+`citable` means the ID exists in the manifest, not that the claim is true or that the observation passes every rule. `stale` is evaluated at the tool's reference time; Lean independently evaluates selected inputs at the request time. History outside the manifest is context only and produces `UnknownEvidence` if cited.
+
+## Store implementation
+
+`Store` lazily loads CSV/JSONL/features with cached properties, indexes manifest entries by ID, and groups features by subject. It tolerates absent files at the read layer, but tools that assume required columns can still fail on incomplete snapshots. Such failures are tool errors or controller-recorded exceptions, not fabricated empty observations.
+
+## Tool routing
+
+The controller namespaces tool names as `prices__get_prices`, `news__get_headlines`, or `macro__get_series` before converting MCP schemas to OpenAI function definitions. The reverse mapping routes calls to the correct client. Tool arguments must decode to JSON objects. Unknown names or invalid arguments produce error messages for the model.
+
+## Inspect interactively
+
+```bash
+npx @modelcontextprotocol/inspector   -e AIPM_SNAPSHOT="$PWD/tests/fixtures/snapshot_small/2026-11-20"   uv run python -m aipm.mcp_servers.macro
+```
+
+This fixture is synthetic. Use it to inspect schemas and behavior, not to make market claims. Tool-specific limits are listed in [prices](/mcp/prices), [news](/mcp/news), and [macro](/mcp/macro).
+
+## Implementation
+
+- [`src/aipm/mcp_servers/__init__.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/mcp_servers/__init__.py)
+- [`src/aipm/mcp_servers/_store.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/mcp_servers/_store.py)
+- [`tests/test_mcp_servers.py`](https://github.com/sreeduggirala/fable-macro/blob/main/tests/test_mcp_servers.py)

@@ -1,0 +1,33 @@
+---
+title: "Evaluation design"
+description: "Safety, false rejection, latency, and evidence-quality experiments."
+---
+
+The evaluation distinguishes controlled synthetic failures from model-generated proposals. `eval/run_eval.py` provides `cases`, `collect`, `runs`, `ablation`, and `labels` subcommands.
+
+| Experiment | Question | Evidence |
+| --- | --- | --- |
+| E1 safety | Does the publication boundary stop invalid outputs? | Injected cases and collected model runs |
+| E2 acceptance | Are valid boundary cases still accepted? | Ten valid fixtures |
+| E3 latency | How much time is spent in each stage? | Checker subprocess timing and per-run latency |
+| E4 evidence | How does adding macro/news change explanations? | Source ablations, automatic metrics, blinded human labels |
+
+## Three distinct judges
+
+Pydantic judges whether model output has the required shape. Lean judges the executable workflow under the formal rules. The independent Python oracle judges the same event request for evaluation comparisons. An invalid publication means publication occurred while the oracle did not approve the relevant workflow, including the injected duplicate-publication baseline case.
+
+## Baseline interpretation
+
+The no-checker baseline publishes any parseable candidate. Malformed output gives it nothing to publish, so malformed examples are not counted as invalid publications in either arm. Baseline and checked model runs are different samples; `runs` also computes a same-candidate counterfactual from checked-arm outputs to reduce confusion from sample variation.
+
+## Dataset limitations
+
+Frozen data makes experiments replayable but does not guarantee uniform provider coverage or point-in-time correctness for every source. Historical RSS feeds, source outages, lag assumptions, and current reference calendars all matter. Review actual manifests rather than relying on a blanket statement that every backfill contains a particular news mix.
+
+The committed result artifacts cover synthetic E1/E2 cases and checker latency. Collection and analysis code exists for model E1/E3/E4; missing collected artifacts must be reported as unmeasured, not filled with inferred results.
+
+## Implementation
+
+- [`eval/README.md`](https://github.com/sreeduggirala/fable-macro/blob/main/eval/README.md)
+- [`eval/run_eval.py`](https://github.com/sreeduggirala/fable-macro/blob/main/eval/run_eval.py)
+- [`eval/model_runs.py`](https://github.com/sreeduggirala/fable-macro/blob/main/eval/model_runs.py)

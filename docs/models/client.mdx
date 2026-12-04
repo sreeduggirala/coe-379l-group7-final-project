@@ -1,0 +1,36 @@
+---
+title: "Model client"
+description: "OpenAI-compatible transport, strict JSON requests, and provider controls."
+---
+
+`aipm.llm` wraps Chat Completions rather than a provider-specific agent framework. `LLMSettings.from_env()` requires a base URL and model name; a blank key becomes `EMPTY`. `get_client()` defaults to a 600-second timeout and two SDK retries, allowing time for a reference endpoint cold start.
+
+## Capabilities required
+
+The selected endpoint must support Chat Completions tool calls and the JSON-schema response format used by the client. API compatibility in name alone does not establish support for both. Run `scripts/llm_smoke.py` before a collection batch.
+
+`chat()` returns `ChatResult`: original message, cleaned content, parsed JSON where requested, tool calls, optional reasoning, finish reason, usage, latency, and model identifier. Parsed JSON is not itself a valid allocation; the controller validates the shape and Lean evaluates policy.
+
+## Thinking controls
+
+| Setting | Request behavior when `thinking=False` |
+| --- | --- |
+| `chat_template_kwargs` | Adds `enable_thinking: false` inside `chat_template_kwargs` |
+| `reasoning_effort` | Adds `reasoning_effort: "none"` |
+| `none` | Sends no thinking-control field |
+
+The first is the default for the reference vLLM setup. The second supports the tested Ollama path. With `reasoning_effort` and `thinking=True`, the client omits the override instead of selecting a particular reasoning level. Existing explicit values in `extra_body` are preserved via `setdefault`.
+
+## Tool translation
+
+MCP tool definitions become OpenAI function schemas, retaining names, descriptions, and parameter schemas. Names are sanitized and limited to 64 characters, and prefixed by server. Helpers preserve tool-call IDs across assistant and tool messages. Tool argument JSON must be an object.
+
+## Provider-specific verification
+
+Changing the model or endpoint may change tool/schema behavior, context limits, latency, and numerical explanation quality. Record the endpoint/model configuration with experimental artifacts. The code's documented Ollama compatibility observations are local test evidence, not a universal guarantee for every version.
+
+## Implementation
+
+- [`src/aipm/llm.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/llm.py)
+- [`tests/test_llm.py`](https://github.com/sreeduggirala/fable-macro/blob/main/tests/test_llm.py)
+- [`scripts/llm_smoke.py`](https://github.com/sreeduggirala/fable-macro/blob/main/scripts/llm_smoke.py)

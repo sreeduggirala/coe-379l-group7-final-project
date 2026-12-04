@@ -1,0 +1,35 @@
+---
+title: "Recorded results and limits"
+description: "What the committed experiment demonstrates."
+---
+
+These values come from the committed `eval/results/summary.md`, generated from synthetic fixtures. They are historical artifact values, not a promise about every rerun or an empirical return study.
+
+| Measure | Recorded result |
+| --- | --- |
+| Failure cases | 30 |
+| Valid cases | 10 |
+| Invalid baseline publications | 24/30 failure cases (80%) |
+| Invalid Lean-checked publications | 0/30 failure cases |
+| Failure cases matching expected reasons/behavior | 30/30 |
+| Valid cases published | 10/10 |
+| Lean/Python oracle agreement | 40/40 |
+| Checker latency p50 / p95 | 16.9 ms / 17.6 ms |
+
+The six malformed cases cannot produce a baseline publication because parsing fails. They therefore do not contribute to the 24 invalid baseline publications. The double-publish case has one valid first publication and an ignored second event in Lean, explaining why not every protective outcome ends in a rejected final state.
+
+## Supported conclusion
+
+The implemented boundary prevents the selected injected failures while accepting the selected valid edge cases, and the executable agrees with the independent oracle on those cases. The proofs strengthen this by establishing the stated invariants for arbitrary modeled event sequences, under their assumptions.
+
+## Not established by these artifacts
+
+The committed synthetic results do not establish real-model malformed-output frequency, real-model end-to-end latency, evidence-ablation gains, human-rated faithfulness, portfolio performance, or production reliability. Those require collected runs and the corresponding analysis. Sample reports are explicitly synthetic.
+
+Observed timing includes checker subprocess startup after warmup on the original machine. It is not GPU/model latency and should not be compared to another machine without recording the environment.
+
+## Implementation
+
+- [`eval/results/summary.md`](https://github.com/sreeduggirala/fable-macro/blob/main/eval/results/summary.md)
+- [`eval/results/cases.csv`](https://github.com/sreeduggirala/fable-macro/blob/main/eval/results/cases.csv)
+- [`eval/README.md`](https://github.com/sreeduggirala/fable-macro/blob/main/eval/README.md)

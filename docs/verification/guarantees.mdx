@@ -1,0 +1,39 @@
+---
+title: "Formal guarantees"
+description: "Soundness, completeness, and workflow invariants checked by Lean."
+---
+
+The proof development separates declarative propositions from executable rejection lists, then relates them. `lake build` checks every theorem against the pinned Lean toolchain.
+
+## Headline results
+
+| Theorem family | Meaning |
+| --- | --- |
+| `allocReasons_eq_nil_iff` | No allocation reasons exactly when `ValidAlloc` holds |
+| `allocReasons_sound`, `allocReasons_complete` | The allocation checker accepts only valid allocations and accepts every allocation satisfying its specification |
+| `freshReasons_eq_nil_iff` | No freshness reasons exactly when `Fresh` holds |
+| `freshReasons_sound`, `freshReasons_complete` | The freshness checker agrees with its declarative predicate |
+| `checkAll_eq_nil_iff` | Combined checks characterize both required properties |
+| `step_preserves`, `reachable_inv` | The workflow invariant is preserved by transitions and holds in reachable states |
+| `approved_only_via_validate` | Approval must arise through a successful validation path |
+| `published_only_via_publish`, `publish_requires_match` | Publication arises through the matching publish transition |
+| `published_sound`, `run_published_sound` | A reachable/executable published result satisfies the modeled allocation and freshness conditions |
+
+Supporting lemmas establish duplicate detection, age-limit equivalence, initial invariants, and reachability of folded event sequences.
+
+## Proof audit
+
+The development uses no Mathlib. It has no `sorry`, custom axioms, or `native_decide`. `Proofs/Axioms.lean` uses guarded `#print axioms` output for headline theorems, expecting Lean's standard `propext`, `Classical.choice`, and `Quot.sound` dependencies. A changed axiom dependency fails the guarded build. CI also scans formal source files for `sorry` and `admit`.
+
+## Scope of the guarantee
+
+Completeness is relative to the written predicates, not a claim that every economically sensible portfolio is accepted under every input configuration. Soundness is relative to supplied structured inputs and configured rules. It does not prove provider authenticity, prompt safety, semantic evidence faithfulness, Python feature arithmetic, or profitable investment performance.
+
+The invariant is about a single event-sequence run. It does not implement global deduplication across separate controller invocations or concurrent report writes. For implementation assumptions, see [trust boundaries](/architecture/trust-boundaries).
+
+## Implementation
+
+- [`lean/Aipm/Proofs/Allocation.lean`](https://github.com/sreeduggirala/fable-macro/blob/main/lean/Aipm/Proofs/Allocation.lean)
+- [`lean/Aipm/Proofs/Freshness.lean`](https://github.com/sreeduggirala/fable-macro/blob/main/lean/Aipm/Proofs/Freshness.lean)
+- [`lean/Aipm/Proofs/Workflow.lean`](https://github.com/sreeduggirala/fable-macro/blob/main/lean/Aipm/Proofs/Workflow.lean)
+- [`lean/Aipm/Proofs/Axioms.lean`](https://github.com/sreeduggirala/fable-macro/blob/main/lean/Aipm/Proofs/Axioms.lean)

@@ -1,0 +1,43 @@
+---
+title: "Injected-case protocol"
+description: "Reproduce 30 failure cases and 10 valid acceptance cases."
+---
+
+```bash
+cd lean
+lake build
+cd ..
+uv run python eval/build_cases.py
+uv run python eval/run_eval.py cases
+```
+
+`build_cases.py` derives requests from synthetic fixtures and changes one aspect per case. Case JSON includes raw model output, mutation description, checker request, and expected outcome. The runner evaluates Lean and the Python oracle, records baseline behavior, and measures checker process latency after one unrecorded warmup.
+
+## Failure categories
+
+| Category | Count | Examples |
+| --- | --- | --- |
+| Freshness | 11 | Stale required/held/cited inputs, missing key, unpriced holding, future timestamp, unknown citation |
+| Allocation | 7 | Negative, oversized, over-total, duplicate, unknown asset, explicit CASH |
+| Malformed | 6 | Float weights, object weights, missing evidence, truncated JSON, injected state field, prose |
+| Integrity | 6 | Candidate/snapshot changed, expiry, missing validation, double publication |
+
+Valid cases cover exact total, all cash, all in one asset, exact freshness boundaries, unheld missing prices, no citations, all fixed income, and 20 assets across groups.
+
+## Generated outputs
+
+- `eval/results/summary.md`: counts, reasons, latency and per-case table.
+- `eval/results/cases.csv`: machine-readable per-case records.
+- `eval/results/invalid_publication_rate.svg`: comparison by category.
+
+Do not hand-edit generated results. Regenerating can legitimately change measured latency while logical outcomes remain constant. `tests/test_eval_cases.py` checks generator drift and expected Lean/oracle outcomes.
+
+## Double-publication nuance
+
+In the double-publish case, the first publication is valid and Lean keeps the final state `published`. The second event is ignored with trace reason `InvalidTransition`. Thus 29 failure cases end rejected, while all 30 match expected protective behavior. Calling this 30 rejected final states would be inaccurate.
+
+## Implementation
+
+- [`eval/build_cases.py`](https://github.com/sreeduggirala/fable-macro/blob/main/eval/build_cases.py)
+- [`eval/run_eval.py`](https://github.com/sreeduggirala/fable-macro/blob/main/eval/run_eval.py)
+- [`tests/test_eval_cases.py`](https://github.com/sreeduggirala/fable-macro/blob/main/tests/test_eval_cases.py)

@@ -1,0 +1,34 @@
+---
+title: "Prices tool reference"
+description: "Seven tools for portfolio prices, features, and market context."
+---
+
+| Tool | Parameters | Result / behavior |
+| --- | --- | --- |
+| `list_assets` | `group: str \| None = None` | Configured investable assets, grouped names, latest price and freshness |
+| `get_prices` | `ticker: str`, `lookback: int = 20` | Price history and latest-price metadata; lookback clamped to 1–260 |
+| `get_features` | `ticker: str` | Python-computed features for the subject |
+| `get_market_context` | None | Nonportfolio tickers with latest level and selected returns; excludes Kalshi tickers |
+| `get_movers` | None | Snapshot day's gainers/losers, or a note when absent |
+| `get_crypto` | None | Latest metric/entity observations and optional seven-observation changes; at most 40 items |
+| `get_prediction_markets` | None | Curated Kalshi probabilities with comparison five observations earlier when available |
+
+## Example call
+
+The model-facing name is namespaced, but the MCP name itself is `get_prices`:
+
+```json
+{"name": "prices__get_prices", "arguments": {"ticker": "SPY", "lookback": 5}}
+```
+
+Use `list_assets` to discover allowed holdings and `get_market_context` for additional context. Context tickers, futures, prediction markets, and spot coins do not become allowed holdings merely because a tool returns them.
+
+`get_features` can fail if history is insufficient to compute features. `get_prices` reports an unknown/unavailable ticker rather than inventing prices. Check `citable` on history rows. For a return or volatility claim, cite the provided feature ID where available instead of a raw price ID that does not itself express that calculation.
+
+## Units
+
+Price features report returns and annualized volatility in percent. Kalshi prices are presented as 0–100 implied-probability values. Crypto units are returned per metric, and flows use source-specific units. The controller may truncate large tool replies to 12,000 characters, so query narrowly.
+
+## Implementation
+
+- [`src/aipm/mcp_servers/prices.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/mcp_servers/prices.py)

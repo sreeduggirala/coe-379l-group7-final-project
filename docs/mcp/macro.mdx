@@ -1,0 +1,30 @@
+---
+title: "Macro tool reference"
+description: "Five tools for economic releases, curve features, liquidity, and positioning."
+---
+
+| Tool | Parameters | Result / limits |
+| --- | --- | --- |
+| `list_series` | `prefix: str \| None = None` | Labels and latest observations; at most 80 series, excluding auction results |
+| `get_series` | `series_id: str`, `lookback=12` | History plus selected features and release basis; lookback 1–60 |
+| `get_macro_dashboard` | None | Selected policy/rates, inflation, labor, growth, credit, sentiment and GPR series; curve slopes |
+| `get_positioning` | `market: str \| None`, `limit=15` | Latest CFTC reports by market/type, net positions and weekly changes; maximum 40 |
+| `get_liquidity` | None | Selected OFR/Fed/ACM/debt series and up to 16 recent auction rows |
+
+```json
+{"name": "macro__get_series", "arguments": {"series_id": "FRED:CPIAUCSL", "lookback": 13}}
+```
+
+Series use qualified IDs such as `FRED:DGS10`, `BLS:<id>`, `EIA:<id>`, `OFR:<mnemonic>`, and `NYFED:ACM:term_premium:10Y`. An unavailable series produces an error directing the caller to discovery.
+
+## Dashboard and derived values
+
+The dashboard omits unavailable series. A missing dashboard item does not mean zero. Inflation change features may be percentages; yield slopes are percentage points. `release_basis` exposes whether the latest observation used a provider release date or an estimated lag.
+
+CFTC net positions are long minus short for available trader categories. Week-over-week differences require a prior report. A market filter performs a case-insensitive literal substring match, and a failed filter reports available markets. Auction values are irregular event observations rather than regular time series.
+
+The tool layer may return old history for context. Freshness and citability metadata tell the model which exact IDs it can use as evidence, while Lean checks the chosen IDs against its own timestamp.
+
+## Implementation
+
+- [`src/aipm/mcp_servers/macro.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/mcp_servers/macro.py)

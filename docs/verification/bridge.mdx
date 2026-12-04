@@ -1,0 +1,31 @@
+---
+title: "Checker bridge and oracle"
+description: "The JSON subprocess protocol and fail-closed application behavior."
+---
+
+`aipm.checker.run_checker(request, timeout=30)` serializes a `CheckerRequest` with aliases, starts the binary, writes JSON on stdin, and validates stdout as `CheckerResponse`. The measured latency includes subprocess startup.
+
+```bash
+lean/.lake/build/bin/aipm-check < tests/fixtures/checker_request_valid.json
+```
+
+This fixture contains synthetic data. To construct another request, use `normal_path_request()`; see the [contract reference](/reference/contracts). The executable exits with code 2 for an unparseable request. A well-formed rejection is still a normal response, not an execution error.
+
+## Failure contract
+
+`CheckerError` covers a missing binary, process launch errors, timeout, nonzero exit, and schema-invalid or non-JSON stdout. Checked controller mode records rejection and does not substitute the oracle's approval. `checker_error` carries the technical failure when there is no Lean verdict.
+
+The binary defaults to `lean/.lake/build/bin/aipm-check`; `AIPM_CHECKER_BIN` overrides it. Keep the binary built from the same source/config contract version as the Python code.
+
+## Python oracle
+
+`aipm.oracle` independently mirrors allocation checks, freshness checks, and event transitions. It evaluates the same request for both checked and baseline runs. The evaluation harness uses it to count invalid publications and compare reasons. It is not a runtime escape hatch when Lean is unavailable.
+
+Differential tests and injected cases compare the implementations. Agreement provides useful implementation evidence, while the machine-checked proof applies to the Lean semantics. Shared specification mistakes remain possible even when two implementations agree.
+
+## Implementation
+
+- [`src/aipm/checker.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/checker.py)
+- [`src/aipm/oracle.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/oracle.py)
+- [`lean/Main.lean`](https://github.com/sreeduggirala/fable-macro/blob/main/lean/Main.lean)
+- [`tests/test_differential.py`](https://github.com/sreeduggirala/fable-macro/blob/main/tests/test_differential.py)
