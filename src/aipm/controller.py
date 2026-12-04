@@ -432,6 +432,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max-tool-rounds", type=int, default=8)
     ap.add_argument("--temperature", type=float, default=0.0)
     ap.add_argument("--out", default=str(REPO_ROOT / "runs"), help="output directory for RunResult JSON")
+    ap.add_argument("--report", action="store_true", help="also render reports/<as_of>/<run_id>.{html,md}")
     args = ap.parse_args(argv)
 
     try:
@@ -449,6 +450,10 @@ def main(argv: list[str] | None = None) -> int:
         "tool_calls": len(res.tool_calls), "total_ms": round(res.latency.total_ms),
         "errors": res.errors,
     }
+    if args.report:
+        from aipm.report import render_run
+
+        summary["report"] = str(render_run(res)["html"])
     print(json.dumps(summary, indent=2))
     return 0 if res.published else 1
 

@@ -60,6 +60,16 @@ uv run python -m aipm.controller --snapshot path/to/snapshot_dir --now 179500000
 
 Each run starts the requested MCP servers over stdio against that snapshot, lets the model call tools (at most 8 rounds), asks for a `Candidate` constrained to its JSON schema, and sends the events to the Lean checker. Only a `published` verdict from Lean publishes. If the checker can't be run, the result is a rejection. The full record goes to `runs/<as_of>/<run_id>.json` (`RunResult`, schema in `schemas/run_result.schema.json`). It includes the candidate, Lean's trace, the Python oracle's verdict, every tool call with the input_ids it returned, per-stage latency and token usage. Historical snapshots are judged at 23:59:59 New York time on their own date unless `--now` is given. Prompts live in `prompts/`.
 
+## Daily reports
+
+```bash
+uv run python -m aipm.controller --as-of 2026-11-20 --report   # run, then render the report
+uv run python -m aipm.report runs/2026-11-20/<run_id>.json     # render one existing run
+uv run python -m aipm.report --all runs/                       # render every run and the index
+```
+
+Reports go to `reports/<as_of>/<run_id>.html` (and `.md`), with `reports/index.html` listing every rendered run, newest first. A published report shows the market landscape (the model's rationale), the allocation by asset class with a chart and the cash remainder, the cited evidence with its source, observation time and age, and the Lean trace. A rejected report shows only the rejection reasons; the rejected candidate appears collapsed and labelled "not published". All model text is escaped. Two synthetic examples (one published, one rejected) are in [reports/samples/](reports/samples/index.html); regenerate them with `uv run python tests/fixtures/build_sample_reports.py`.
+
 ## Layout
 
 | Path | Contents |
