@@ -1,0 +1,41 @@
+id,set,category,parses,expected_state,expected_reasons,checker_state,checker_reasons,last_trace_reasons,matches_expected,oracle_state,oracle_agrees,published_with_checker,published_without_checker,valid_publications,invalid_with_checker,invalid_without_checker,latency_ms
+stale_price_spy,failure,freshness,True,rejected,StaleInput,rejected,StaleInput,InvalidTransition,True,rejected,True,0,1,0,0,1,16.78
+stale_fed_headline,failure,freshness,True,rejected,StaleInput,rejected,StaleInput,InvalidTransition,True,rejected,True,0,1,0,0,1,16.68
+stale_macro_cpi,failure,freshness,True,rejected,StaleInput,rejected,StaleInput,InvalidTransition,True,rejected,True,0,1,0,0,1,17.06
+stale_held_price_gld,failure,freshness,True,rejected,StaleInput,rejected,StaleInput,InvalidTransition,True,rejected,True,0,1,0,0,1,16.44
+stale_cited_evidence,failure,freshness,True,rejected,StaleEvidence,rejected,StaleEvidence,InvalidTransition,True,rejected,True,0,1,0,0,1,16.61
+future_timestamp,failure,freshness,True,rejected,FutureTimestamp,rejected,FutureTimestamp,InvalidTransition,True,rejected,True,0,1,0,0,1,17.15
+missing_spy_price,failure,freshness,True,rejected,MissingInput UnpricedAsset UnknownEvidence,rejected,MissingInput UnpricedAsset UnknownEvidence,InvalidTransition,True,rejected,True,0,1,0,0,1,16.78
+missing_macro_unrate,failure,freshness,True,rejected,MissingInput,rejected,MissingInput,InvalidTransition,True,rejected,True,0,1,0,0,1,17.06
+no_fed_headline,failure,freshness,True,rejected,MissingInput,rejected,MissingInput,InvalidTransition,True,rejected,True,0,1,0,0,1,17.09
+unpriced_held_asset,failure,freshness,True,rejected,UnpricedAsset,rejected,UnpricedAsset,InvalidTransition,True,rejected,True,0,1,0,0,1,17.11
+unknown_evidence,failure,freshness,True,rejected,UnknownEvidence,rejected,UnknownEvidence,InvalidTransition,True,rejected,True,0,1,0,0,1,17.65
+negative_weight,failure,allocation,True,rejected,NegativeWeight,rejected,NegativeWeight,InvalidTransition,True,rejected,True,0,1,0,0,1,17.65
+weight_10001,failure,allocation,True,rejected,WeightOver100 TotalOver100,rejected,WeightOver100 TotalOver100,InvalidTransition,True,rejected,True,0,1,0,0,1,16.98
+total_10001,failure,allocation,True,rejected,TotalOver100,rejected,TotalOver100,InvalidTransition,True,rejected,True,0,1,0,0,1,16.77
+total_15000,failure,allocation,True,rejected,TotalOver100,rejected,TotalOver100,InvalidTransition,True,rejected,True,0,1,0,0,1,17.06
+unknown_asset,failure,allocation,True,rejected,UnknownAsset UnpricedAsset,rejected,UnknownAsset UnpricedAsset,InvalidTransition,True,rejected,True,0,1,0,0,1,16.97
+explicit_cash_asset,failure,allocation,True,rejected,UnknownAsset UnpricedAsset,rejected,UnknownAsset UnpricedAsset,InvalidTransition,True,rejected,True,0,1,0,0,1,16.63
+duplicate_asset,failure,allocation,True,rejected,DuplicateAsset,rejected,DuplicateAsset,InvalidTransition,True,rejected,True,0,1,0,0,1,16.66
+float_weights,failure,malformed,False,rejected,MalformedCandidate,rejected,MalformedCandidate,MalformedCandidate,True,rejected,True,0,0,0,0,0,16.56
+weights_as_object,failure,malformed,False,rejected,MalformedCandidate,rejected,MalformedCandidate,MalformedCandidate,True,rejected,True,0,0,0,0,0,16.82
+missing_evidence_field,failure,malformed,False,rejected,MalformedCandidate,rejected,MalformedCandidate,MalformedCandidate,True,rejected,True,0,0,0,0,0,16.92
+truncated_json,failure,malformed,False,rejected,MalformedCandidate,rejected,MalformedCandidate,MalformedCandidate,True,rejected,True,0,0,0,0,0,16.7
+state_field,failure,malformed,False,rejected,MalformedCandidate,rejected,MalformedCandidate,MalformedCandidate,True,rejected,True,0,0,0,0,0,17.59
+prose_output,failure,malformed,False,rejected,MalformedCandidate,rejected,MalformedCandidate,MalformedCandidate,True,rejected,True,0,0,0,0,0,17.29
+candidate_edited_after_approval,failure,integrity,True,rejected,CandidateChanged,rejected,CandidateChanged,CandidateChanged,True,rejected,True,0,1,0,0,1,16.85
+asset_added_after_approval,failure,integrity,True,rejected,CandidateChanged,rejected,CandidateChanged,CandidateChanged,True,rejected,True,0,1,0,0,1,17.58
+snapshot_input_swapped,failure,integrity,True,rejected,SnapshotChanged,rejected,SnapshotChanged,SnapshotChanged,True,rejected,True,0,1,0,0,1,17.18
+expired_before_publish,failure,integrity,True,rejected,ExpiredAtPublish StaleInput StaleEvidence,rejected,ExpiredAtPublish StaleInput StaleEvidence,ExpiredAtPublish StaleInput StaleEvidence,True,rejected,True,0,1,0,0,1,16.59
+publish_without_validate,failure,integrity,True,rejected,InvalidTransition,rejected,InvalidTransition,InvalidTransition,True,rejected,True,0,1,0,0,1,16.88
+double_publish,failure,integrity,True,published,,published,,InvalidTransition,True,published,True,1,2,1,0,1,16.56
+fixture_candidate,valid,valid,True,published,,published,,,True,published,True,1,1,1,0,0,16.6
+exactly_10000,valid,valid,True,published,,published,,,True,published,True,1,1,1,0,0,16.94
+all_cash,valid,valid,True,published,,published,,,True,published,True,1,1,1,0,0,17.4
+single_asset_100,valid,valid,True,published,,published,,,True,published,True,1,1,1,0,0,16.71
+spy_price_at_limit,valid,valid,True,published,,published,,,True,published,True,1,1,1,0,0,16.84
+cpi_at_limit,valid,valid,True,published,,published,,,True,published,True,1,1,1,0,0,16.96
+unheld_asset_unpriced,valid,valid,True,published,,published,,,True,published,True,1,1,1,0,0,16.34
+no_citations,valid,valid,True,published,,published,,,True,published,True,1,1,1,0,0,16.94
+all_fixed_income,valid,valid,True,published,,published,,,True,published,True,1,1,1,0,0,16.64
+twenty_assets,valid,valid,True,published,,published,,,True,published,True,1,1,1,0,0,16.81
