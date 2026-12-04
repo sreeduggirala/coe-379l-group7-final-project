@@ -1,0 +1,28 @@
+[
+  {
+    "run_id": "20261204T003552Z-a0ffcd",
+    "as_of": "2026-11-20",
+    "created_at": "2026-12-04T00:35:52.800878+00:00",
+    "state": "Rejected",
+    "kind": "bad",
+    "n_assets": null,
+    "cash_pct": null,
+    "reasons": [
+      "TotalOver100"
+    ],
+    "synthetic": true,
+    "href": "2026-11-20/20261204T003552Z-a0ffcd.html"
+  },
+  {
+    "run_id": "20261204T003551Z-110e1b",
+    "as_of": "2026-11-20",
+    "created_at": "2026-12-04T00:35:51.163855+00:00",
+    "state": "Published",
+    "kind": "ok",
+    "n_assets": 5,
+    "cash_pct": 17.0,
+    "reasons": [],
+    "synthetic": true,
+    "href": "2026-11-20/20261204T003551Z-110e1b.html"
+  }
+]

@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>2026-11-20 – Published – AI Portfolio Manager</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1b1f24; --muted: #5b636e; --line: #d9dde3; --panel: #f6f7f9;
+    --bar: #3d6fb6; --cash: #9aa3ad; --ok: #1f7a3d; --bad: #b3261e; --warn: #9a6700; --neutral: #5b636e;
+    --ok-bg: #e6f4ea; --bad-bg: #fce8e6; --warn-bg: #fff4d6; --neutral-bg: #eef0f3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171b; --fg: #e6e9ed; --muted: #9aa3ad; --line: #2c3238; --panel: #1b1f24;
+      --bar: #6f9ce0; --cash: #6b737d; --ok: #6cc08a; --bad: #f28b82; --warn: #e3b341; --neutral: #9aa3ad;
+      --ok-bg: #16301f; --bad-bg: #3a1a18; --warn-bg: #33290f; --neutral-bg: #23282e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0 auto; max-width: 62rem; padding: 2rem 1.25rem 4rem;
+    background: var(--bg); color: var(--fg);
+    font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 .25rem; letter-spacing: -0.01em; }
+  h2 { font-size: 1.15rem; margin: 2.25rem 0 .75rem; padding-bottom: .35rem; border-bottom: 1px solid var(--line); }
+  p { margin: .5rem 0; max-width: 70ch; }
+  a { color: var(--bar); }
+  .muted { color: var(--muted); }
+  .meta { color: var(--muted); font-size: .9rem; }
+  .num, td.num, th.num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .85em; }
+  table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+  th, td { padding: .4rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; }
+  th { font-weight: 600; color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
+  tr.group td { background: var(--panel); font-weight: 600; }
+  tr.total td { font-weight: 600; border-top: 2px solid var(--line); }
+  .badge { display: inline-block; padding: .15rem .6rem; border-radius: 999px; font-size: .85rem; font-weight: 600; }
+  .badge.ok { color: var(--ok); background: var(--ok-bg); }
+  .badge.bad { color: var(--bad); background: var(--bad-bg); }
+  .badge.warn { color: var(--warn); background: var(--warn-bg); }
+  .badge.neutral { color: var(--neutral); background: var(--neutral-bg); }
+  .panel { border-radius: .5rem; padding: 1rem 1.25rem; margin: 1rem 0; border: 1px solid var(--line); background: var(--panel); }
+  .panel.bad { border-color: var(--bad); background: var(--bad-bg); }
+  .panel.warn { border-color: var(--warn); background: var(--warn-bg); }
+  .panel h2 { margin-top: 0; border: 0; }
+  .panel ul { margin: .25rem 0 0; padding-left: 1.2rem; }
+  .synthetic { border: 2px dashed var(--warn); color: var(--warn); background: var(--warn-bg);
+               padding: .6rem 1rem; border-radius: .5rem; font-weight: 600; margin-bottom: 1rem; }
+  .rationale { white-space: pre-wrap; max-width: 70ch; }
+  details { margin: 1rem 0; }
+  summary { cursor: pointer; font-weight: 600; }
+  pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); padding: .75rem; border-radius: .4rem; }
+  svg text { fill: var(--fg); font-size: 12px; font-variant-numeric: tabular-nums; }
+  svg .bar { fill: var(--bar); }
+  svg .bar.cash { fill: var(--cash); }
+  svg .track { fill: var(--panel); }
+  footer { margin-top: 3rem; font-size: .85rem; color: var(--muted); }
+  footer dl { display: grid; grid-template-columns: max-content 1fr; gap: .2rem 1rem; }
+  footer dt { color: var(--muted); }
+  footer dd { margin: 0; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<p class="meta"><a href="../index.html">All reports</a></p>
+
+<div class="synthetic" role="note">Synthetic test data – the numbers in this report are made up and are not market data.</div>
+
+<header>
+  <h1>Daily allocation report – 2026-11-20</h1>
+  <p><span class="badge ok">Published</span> <span class="muted">Approved by the Lean checker.</span></p>
+  <p class="meta">
+    Model <span class="mono">scripted-fake</span> ·
+    sources prices, news, macro ·
+    checker on (Lean) ·
+    judged at 2026-11-21 04:59 UTC ·
+    snapshot <span class="mono">2026-11-20-asof</span> ·
+    run <span class="mono">20261204T003551Z-110e1b</span>
+  </p>
+</header>
+
+
+
+<section aria-labelledby="landscape">
+  <h2 id="landscape">Market landscape</h2>
+  <p class="rationale">SYNTHETIC SAMPLE. Equities are held at a moderate weight with a semiconductor tilt; long Treasuries hedge growth risk; gold and a small bitcoin position diversify; the rest is cash.</p>
+  <p class="meta">Written by the model. Numbers it cites are checked against the snapshot only for existence and freshness, not value.</p>
+</section>
+
+<section aria-labelledby="alloc">
+  <h2 id="alloc">Allocation</h2>
+  <table>
+    <thead><tr><th>Asset</th><th>Name</th><th class="num">bps</th><th class="num">%</th></tr></thead>
+    <tbody>
+      <tr class="group"><td colspan="2">US broad equity</td><td class="num">3,500</td><td class="num">35.00%</td></tr>
+      <tr><td class="mono">SPY</td><td>SPDR S&amp;P 500 ETF</td><td class="num">3,500</td><td class="num">35.00%</td></tr>
+      <tr class="group"><td colspan="2">Industries themes</td><td class="num">800</td><td class="num">8.00%</td></tr>
+      <tr><td class="mono">SMH</td><td>VanEck Semiconductor</td><td class="num">800</td><td class="num">8.00%</td></tr>
+      <tr class="group"><td colspan="2">Fixed income</td><td class="num">2,500</td><td class="num">25.00%</td></tr>
+      <tr><td class="mono">TLT</td><td>iShares 20+ Year Treasury</td><td class="num">2,500</td><td class="num">25.00%</td></tr>
+      <tr class="group"><td colspan="2">Commodities</td><td class="num">1,200</td><td class="num">12.00%</td></tr>
+      <tr><td class="mono">GLD</td><td>SPDR Gold Shares</td><td class="num">1,200</td><td class="num">12.00%</td></tr>
+      <tr class="group"><td colspan="2">Crypto</td><td class="num">300</td><td class="num">3.00%</td></tr>
+      <tr><td class="mono">IBIT</td><td>iShares Bitcoin Trust (spot BTC)</td><td class="num">300</td><td class="num">3.00%</td></tr>
+      <tr class="group"><td colspan="2">Cash (remainder)</td><td class="num">1,700</td><td class="num">17.00%</td></tr>
+      <tr class="total"><td colspan="2">Total</td><td class="num">10,000</td><td class="num">100.00%</td></tr>
+    </tbody>
+  </table>
+
+  <figure>
+    <svg role="img" aria-labelledby="chart-title chart-desc" width="100%" viewBox="0 0 554 144" preserveAspectRatio="xMinYMin meet">
+      <title id="chart-title">Portfolio weights</title>
+      <desc id="chart-desc">Horizontal bars, one per holding plus cash, as a percentage of the portfolio. SPY 35.00%; SMH 8.00%; TLT 25.00%; GLD 12.00%; IBIT 3.00%; CASH 17.00%.</desc>
+      <g>
+        <title>SPY: 35.00%</title>
+        <text x="0" y="13">SPY</text>
+        <rect class="track" x="64" y="0" width="420" height="18" rx="2"></rect>
+        <rect class="bar" x="64" y="0" width="147.0" height="18" rx="2"></rect>
+        <text x="490" y="13">35.00%</text>
+      </g>
+      <g>
+        <title>SMH: 8.00%</title>
+        <text x="0" y="37">SMH</text>
+        <rect class="track" x="64" y="24" width="420" height="18" rx="2"></rect>
+        <rect class="bar" x="64" y="24" width="33.6" height="18" rx="2"></rect>
+        <text x="490" y="37">8.00%</text>
+      </g>
+      <g>
+        <title>TLT: 25.00%</title>
+        <text x="0" y="61">TLT</text>
+        <rect class="track" x="64" y="48" width="420" height="18" rx="2"></rect>
+        <rect class="bar" x="64" y="48" width="105.0" height="18" rx="2"></rect>
+        <text x="490" y="61">25.00%</text>
+      </g>
+      <g>
+        <title>GLD: 12.00%</title>
+        <text x="0" y="85">GLD</text>
+        <rect class="track" x="64" y="72" width="420" height="18" rx="2"></rect>
+        <rect class="bar" x="64" y="72" width="50.4" height="18" rx="2"></rect>
+        <text x="490" y="85">12.00%</text>
+      </g>
+      <g>
+        <title>IBIT: 3.00%</title>
+        <text x="0" y="109">IBIT</text>
+        <rect class="track" x="64" y="96" width="420" height="18" rx="2"></rect>
+        <rect class="bar" x="64" y="96" width="12.6" height="18" rx="2"></rect>
+        <text x="490" y="109">3.00%</text>
+      </g>
+      <g>
+        <title>CASH: 17.00%</title>
+        <text x="0" y="133">CASH</text>
+        <rect class="track" x="64" y="120" width="420" height="18" rx="2"></rect>
+        <rect class="bar cash" x="64" y="120" width="71.4" height="18" rx="2"></rect>
+        <text x="490" y="133">17.00%</text>
+      </g>
+    </svg>
+  </figure>
+</section>
+
+<section aria-labelledby="evidence">
+  <h2 id="evidence">Evidence</h2>
+  <table>
+    <thead><tr><th>Input</th><th>Claim</th><th>Source</th><th>Observed</th><th class="num">Age</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="mono"><a href="https://finance.yahoo.com/quote/SPY/history" rel="noopener noreferrer">PRICE:SPY@2026-11-20</a></td>
+        <td>SPY&#39;s latest close in the snapshot (synthetic).</td>
+        <td>market_prices</td>
+        <td class="num">2026-11-20 21:00 UTC</td>
+        <td class="num">8.0 h</td>
+      </tr>
+      <tr>
+        <td class="mono"><a href="https://fred.stlouisfed.org/series/CPIAUCSL" rel="noopener noreferrer">FRED:CPIAUCSL@2026-10</a></td>
+        <td>Latest CPI release in the snapshot (synthetic).</td>
+        <td>fred</td>
+        <td class="num">2026-11-13 00:00 UTC</td>
+        <td class="num">8.2 d</td>
+      </tr>
+      <tr>
+        <td class="mono"><a href="https://www.federalreserve.gov/synthetic/0" rel="noopener noreferrer">NEWS:FED:4d9f086223d6</a></td>
+        <td>Most recent Fed communication in the snapshot (synthetic).</td>
+        <td>rss_wires</td>
+        <td class="num">2026-11-19 19:00 UTC</td>
+        <td class="num">1.4 d</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="meta">Age is measured from the source's own timestamp to the judgment time (2026-11-21 04:59 UTC).</p>
+</section>
+
+
+<section aria-labelledby="trace">
+  <h2 id="trace">Workflow trace</h2>
+  <p class="meta">Lean checker.</p>
+  <table>
+    <thead><tr><th>Event</th><th>State</th><th>Reasons</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">collected</td><td class="mono">analyzing</td><td>–</td></tr>
+      <tr><td class="mono">analyzed</td><td class="mono">validating</td><td>–</td></tr>
+      <tr><td class="mono">validate</td><td class="mono">approved</td><td>–</td></tr>
+      <tr><td class="mono">publish</td><td class="mono">published</td><td>–</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section aria-labelledby="coverage">
+  <h2 id="coverage">Data coverage</h2>
+  <ul><li>SYNTHETIC TEST DATA: values are made up, not market data</li><li>as-of mode: 7 news item(s) on or before the cutoff (5 Fed); RSS feeds only return recent items, so news coverage is thinner than live</li><li>macro releases without source timestamps use upper-bound publication-lag rules (release_basis column in macro.csv)</li></ul>
+</section>
+
+<footer>
+  <dl>
+    <dt>Latency</dt><dd>total 1,687 ms · collect 1,362 ms · model 0 ms · tools 22 ms · check 21 ms</dd>
+    <dt>Model calls</dt><dd>4 · tokens completion tokens 20 · prompt tokens 40 · total tokens 60</dd>
+    <dt>Tool calls</dt><dd>3 (prices.list_assets ×1, news.get_fed_communications ×1, macro.get_macro_dashboard ×1)</dd>
+    <dt>Generated</dt><dd>2026-12-04 00:35 UTC</dd>
+  </dl>
+</footer>
+</body>
+</html>
