@@ -1,0 +1,40 @@
+---
+title: "Controller execution"
+description: "From snapshot selection to a recorded publication verdict."
+---
+
+`run(target, sources, use_checker=True, llm=None, now=None, out_dir=..., max_tool_rounds=8)` is the Python entry point. `target` accepts a snapshot directory or an ISO date resolving under `snapshots/`. Sources must be a nonempty subset of `prices`, `news`, and `macro`.
+
+## Analysis sequence
+
+1. Load the manifest and portfolio config, resolve model settings, and choose judgment time.
+2. Start selected MCP servers with an absolute `AIPM_SNAPSHOT`, list their tools, and namespace schemas.
+3. Render the system and analysis prompts with the universe, source descriptions, date, and round budget.
+4. Ask the model to use tools, route each call, and append compact results. Stop on a normal answer, context limit, or round limit.
+5. Close MCP clients and request final JSON constrained to the `Candidate` schema.
+6. Validate with Pydantic. On malformed output, show the error and allow one correction attempt.
+
+The default model temperature is 0.0. At most eight tool rounds and two final-answer calls normally give up to ten model calls. This is a round limit, not a strict total tool-call limit: a model can request several tools in a round.
+
+## Context protection
+
+A result is truncated at 12,000 characters before inclusion. Token use is estimated at three characters per token, and 3,000 tokens are reserved for the final instruction, candidate, and retry. Tool schemas count toward the context budget. When a result would exceed the remaining budget, the controller replaces it with a budget message and stops further rounds.
+
+This is a heuristic, not exact tokenizer accounting. A larger model context must be configured consistently at both server and `LLM_CONTEXT_TOKENS`.
+
+## Verification sequence
+
+For a parsed candidate, `normal_path_request()` selects required observations, held-asset prices, and cited IDs and emits `collected`, `analyzed`, `validate`, `publish`. Publication time is judgment time plus a measured post-candidate delay of at least one second. The delay is a synthetic increment from the chosen judgment time, not the total model runtime.
+
+After two malformed outputs, the request becomes `collected` followed by `fail(MalformedCandidate)`. Lean records the rejection. A `CheckerError` also yields a rejected run, with the error in `checker_error` rather than an invented Lean reason.
+
+The independent oracle evaluates the same event request in both checked and baseline modes. The controller writes the run only after analysis/checking completes; some transport or initialization errors can abort earlier.
+
+## Output
+
+`runs/<as_of>/<UTC timestamp>-<random suffix>.json` records the candidate, source selection, actual servers, model, usage, tool arguments and IDs, latency, checker response, oracle response, final status, and errors. Full raw tool responses are not retained. Use [run records](/reference/run-record) to interpret an artifact.
+
+## Implementation
+
+- [`src/aipm/controller.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/controller.py)
+- [`src/aipm/checker.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/checker.py)

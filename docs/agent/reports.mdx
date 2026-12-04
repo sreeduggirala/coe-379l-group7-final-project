@@ -1,0 +1,39 @@
+---
+title: "Reports and publication artifacts"
+description: "Render auditable outcomes as HTML and Markdown."
+---
+
+```bash
+uv run python -m aipm.controller --as-of 2026-11-20 --report
+uv run python -m aipm.report runs/2026-11-20/RUN_ID.json
+uv run python -m aipm.report --all runs/ --out /tmp/aipm-reports
+```
+
+Replace `RUN_ID` with a real run ID. The renderer writes `<out>/<as_of>/<run_id>.html` and `.md`, upserts `index.json` by run ID, and rebuilds `index.html` newest first. `--all` scans exactly `RUNS_DIR/*/*.json`; evaluation arm directories should be rendered one arm at a time.
+
+## Published checked runs
+
+A report presents model rationale, weights grouped by configured asset class, an inline SVG allocation chart, cash remainder, citations with source URL and observation age, and the checker trace. Evidence ages are shown at `run.now`, not recalculated at the time the report is opened.
+
+## Rejected and baseline runs
+
+Rejected runs show the rejection panel as the primary result. A rejected candidate or malformed raw output appears only in a collapsed section labeled not published. Raw output is truncated to 4,000 characters for display.
+
+The no-checker baseline is labeled as published without the checker and shows the oracle verdict. A rendered baseline must not be described as formally approved.
+
+## Templates and escaping
+
+`report.py` builds the view model. `templates/report.html` and `report.md.j2` render an individual run; `index.html` and `_style.html` implement the listing and styling. Jinja autoescaping protects HTML model text. Markdown helpers escape HTML delimiters and table-sensitive characters. Only HTTP(S) manifest URLs become citation links.
+
+## Reproducibility
+
+Reports load evidence metadata from `run.snapshot_dir` and grouping labels from current configuration. Missing snapshots are flagged and lose source metadata. Editing a snapshot or configuration after a run can change a regenerated report, so preserve those inputs with the run.
+
+Synthetic published/rejected examples live under `reports/samples/`; regenerate with `uv run python tests/fixtures/build_sample_reports.py`. These demonstrate layout and rejection handling, not real model investment decisions.
+
+## Implementation
+
+- [`src/aipm/report.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/report.py)
+- [`src/aipm/templates/report.html`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/templates/report.html)
+- [`src/aipm/templates/report.md.j2`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/templates/report.md.j2)
+- [`tests/test_report.py`](https://github.com/sreeduggirala/fable-macro/blob/main/tests/test_report.py)

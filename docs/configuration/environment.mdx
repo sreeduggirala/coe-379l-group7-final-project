@@ -1,0 +1,46 @@
+---
+title: "Environment and dependencies"
+description: "Configure the model, source credentials, and executable locations."
+---
+
+`aipm.config` loads `.env` from the repository root with `python-dotenv`. `load_sources()` and `load_portfolio_config()` cache parsed YAML within the process. Restart a process after editing configuration.
+
+## Environment variables
+
+| Variable | Purpose | Default / requirement |
+| --- | --- | --- |
+| `LLM_BASE_URL` | Chat Completions base URL, usually ending `/v1` | Required for model calls |
+| `LLM_MODEL` | Server's exact served-model identifier | Required for model calls |
+| `LLM_API_KEY` | Bearer credential | Empty value becomes `EMPTY` for unauthenticated local servers |
+| `LLM_THINKING_CONTROL` | `chat_template_kwargs`, `reasoning_effort`, or `none` | `chat_template_kwargs` |
+| `LLM_CONTEXT_TOKENS` | Controller's estimated context budget | `16384`; match server capacity |
+| `AIPM_SNAPSHOT` | Snapshot directory for standalone MCP servers | Required by standalone servers; controller supplies it |
+| `AIPM_CHECKER_BIN` | Override checker executable path | `lean/.lake/build/bin/aipm-check` |
+| `FRED_API_KEY` | FRED API access | Required for `fred` ingestion |
+| `EIA_API_KEY` | EIA API access | Required for `eia` ingestion |
+| `BLS_API_KEY` | BLS registration key | Optional; public mode has lower limits |
+| `CONGRESS_API_KEY` | Congress.gov access | Missing key skips that provider with a warning |
+| `DATABENTO_API_KEY` | Databento futures access | Optional, paid provider; missing key skips it |
+| `AIPM_GPU` | Modal GPU selection | `A10G` |
+| `VLLM_API_KEY` | Authentication inside Modal deployment | Required in the `aipm-vllm` Modal secret |
+| `HF_TOKEN` | Optional model-download credential | May be included in the Modal secret |
+| `OLLAMA_CONTEXT_LENGTH` | Ollama server context | Set `16384` for the documented local setup |
+
+Do not commit `.env`. The snapshot writer strips credential-like query parameters from persisted source URLs, but arbitrary exception text and logs still deserve review before sharing.
+
+## Files
+
+`config/sources.yaml` selects provider series, feeds, tickers, and labels. `config/portfolio.yaml` defines the allowed allocation universe and formal policy. `config/calendar.yaml` supplies manually maintained FOMC and release dates and calendar settings. These are distinct concerns: a context ticker in source configuration is not automatically an allowed holding.
+
+## Dependency policy
+
+The package requires Python 3.12 or newer. `pyproject.toml` declares the dependency ranges; `uv.lock` captures the resolved environment. The implementation uses the MCP SDK's v2 `MCPServer` API and pins `mcp>=2.3,<3`. Other central dependencies are Pydantic, pandas, requests, feedparser, Jinja2, OpenAI, Modal, yfinance, and Databento. Parsing libraries include lxml and xlrd. Dev dependencies include pytest, Hypothesis, responses, and openpyxl.
+
+NumPy and AnyIO are imported by the code and supplied by the resolved dependency graph. Lean is independently pinned; vLLM is pinned inside the Modal image to `0.34.0` rather than installed in the local Python environment.
+
+## Implementation
+
+- [`.env.example`](https://github.com/sreeduggirala/fable-macro/blob/main/.env.example)
+- [`pyproject.toml`](https://github.com/sreeduggirala/fable-macro/blob/main/pyproject.toml)
+- [`src/aipm/config.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/config.py)
+- [`deploy/vllm_qwen.py`](https://github.com/sreeduggirala/fable-macro/blob/main/deploy/vllm_qwen.py)

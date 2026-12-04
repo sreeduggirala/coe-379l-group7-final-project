@@ -1,0 +1,72 @@
+---
+title: "System architecture"
+description: "Components, process model, and the publication contract."
+---
+
+The system has four stages: collection into a frozen snapshot, read-only analysis through MCP tools, a model proposal, and a formally checked publication decision.
+
+```mermaid
+flowchart TB
+    subgraph Collect["Collection (aipm.snapshot)"]
+        A[External providers] --> B[18 ingest modules<br/>src/aipm/ingest/]
+        B --> C[Normalizers + ROUTES]
+        C --> E[aipm.features]
+        C --> D[(snapshots/DATE/<br/>manifest.json + data files)]
+        E --> D
+    end
+    subgraph Analyze["Analysis (aipm.controller)"]
+        D --> F[prices MCP]
+        D --> G[news MCP]
+        D --> H[macro MCP]
+        F & G & H --> I[Tool loop + LLM]
+        I --> J[Candidate.model_validate]
+    end
+    subgraph Verify["Verification"]
+        J --> K[normal_path_request]
+        D --> K
+        K --> L[Lean aipm-check]
+        K --> M[aipm.oracle]
+    end
+    L --> N[RunResult JSON]
+    M --> N
+    N --> O[aipm.report]
+    N --> P[eval/]
+```
+
+## Components
+
+| Component | Module | Responsibility | Trust |
+| --- | --- | --- | --- |
+| Ingest modules | `aipm.ingest.*` | Fetch provider data into DataFrames | Untrusted network data |
+| Snapshot builder | `aipm.snapshot` | Normalize timestamps, filter to cutoff, trim history, compute features, write manifest | Decides which observations exist and are citable |
+| Features | `aipm.features` | Returns, volatility, drawdown, z-scores, macro changes, curve slopes | Python arithmetic, not proved |
+| MCP store and servers | `aipm.mcp_servers` | Serve compact snapshot views over stdio | Read-only by construction, not sandboxed |
+| Model client | `aipm.llm` | OpenAI-compatible transport, JSON schema output, thinking control | Transport only |
+| Controller | `aipm.controller` | Start servers, run the tool loop, parse the candidate, build events, write the run | Orchestrator; builds events, never decides state |
+| LLM | External | Choose weights and write evidence claims | Untrusted proposer with no approval authority |
+| Lean checker | `lean/`, `aipm.checker` | Evaluate rules and transitions | Sole publication authority in checked mode |
+| Oracle | `aipm.oracle` | Independently evaluate the same request | Evaluation judge, never a fallback approver |
+| Reports | `aipm.report` | Render stored outcomes | Presentation only |
+
+## Process model
+
+- The snapshot builder is a standalone CLI. It calls modules sequentially and catches each module's exception into a coverage note.
+- A controller run starts each selected MCP server as a `python -m aipm.mcp_servers.<name>` stdio subprocess, holds the clients in an `AsyncExitStack`, and routes model tool calls to them.
+- Model calls use the synchronous OpenAI SDK inside the async analysis function.
+- The Lean checker is a subprocess that reads one JSON request on stdin and writes one JSON response on stdout.
+
+There is no daemon, scheduler, database, queue, HTTP application server, or execution service. Modal hosts only the optional model endpoint.
+
+## Publication contract
+
+The normal event sequence is `collected → analyzed → validate → publish`. The model supplies only the `Candidate`. Lean stores the approved candidate and checker snapshot, demands structural equality at publish time, and repeats every check at the publish timestamp.
+
+<Warning>
+`--no-checker` is an evaluation baseline that publishes any parseable candidate. Reports label it "Published without checker". Never read it as a Lean-approved allocation.
+</Warning>
+
+<CardGroup cols={3}>
+  <Card title="Data flow" icon="route" href="/architecture/data-flow">Sequence diagram of one run.</Card>
+  <Card title="Repository map" icon="folder-tree" href="/architecture/repository-map">Where each component lives.</Card>
+  <Card title="Trust boundaries" icon="lock" href="/architecture/trust-boundaries">What the proofs do not cover.</Card>
+</CardGroup>

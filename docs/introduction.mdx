@@ -1,0 +1,72 @@
+---
+title: "AI Portfolio Manager"
+description: "A source-grounded allocation agent whose publications are authorized by a formally verified Lean 4 checker."
+---
+
+The AI Portfolio Manager (Python package `aipm`, repository `fable-macro`) proposes a daily allocation across a fixed universe of 63 US-listed ETFs and mega-cap stocks, with cash as the unallocated remainder. A language model studies a frozen data snapshot through three read-only MCP servers and returns a structured `Candidate`. A Lean 4 executable, `aipm-check`, decides whether that candidate may be published.
+
+The project asks one question: can a deterministic, machine-checked boundary stop specific allocation and workflow failures in an otherwise probabilistic agent? Publication means an accepted run record plus an optional HTML and Markdown report. There is no broker integration, order routing, portfolio accounting, or return backtest.
+
+```mermaid
+flowchart LR
+    P[18 ingest modules] --> S[Frozen snapshot<br/>manifest + data files]
+    S --> M1[prices MCP]
+    S --> M2[news MCP]
+    S --> M3[macro MCP]
+    M1 & M2 & M3 --> C[Controller + LLM]
+    C -->|Candidate JSON| L[Lean aipm-check]
+    S -->|selected inputs| L
+    L -->|published / rejected| R[RunResult + report]
+    C -.->|same events| O[Python oracle<br/>evaluation only]
+```
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/getting-started/quickstart">
+    Install, build the checker, reproduce the safety experiment, and replay a snapshot.
+  </Card>
+  <Card title="Architecture" icon="diagram-project" href="/architecture/overview">
+    Follow one run from provider data to a published or rejected verdict.
+  </Card>
+  <Card title="Formal guarantees" icon="shield-check" href="/verification/guarantees">
+    Every theorem, what it proves, and the trusted computing base around it.
+  </Card>
+  <Card title="Evaluation" icon="chart-column" href="/evaluation/overview">
+    Injected failure cases, model-run collection, and evidence ablations.
+  </Card>
+</CardGroup>
+
+## What is implemented
+
+| Area | Implementation |
+| --- | --- |
+| Collection | 18 ingest modules in `src/aipm/ingest/`, a snapshot builder, 20 committed as-of snapshots (2026-11-04 to 2026-12-02) |
+| Analysis | Python-computed features, 16 MCP tools across the `prices` (7), `news` (4), and `macro` (5) servers |
+| Proposal | Generic OpenAI-compatible client, Qwen3-8B reference deployment on Modal/vLLM, local Ollama path, strict `Candidate` schema |
+| Verification | Lean 4 allocation and freshness checkers proved sound and complete, a total state machine with a safety invariant, axiom audit |
+| Publication | `RunResult` JSON per run, escaped HTML and Markdown reports, a report index |
+| Evaluation | 30 injected failure cases, 10 valid cases, model-run collection, evidence-ablation metrics, blinded human labeling |
+
+## How the boundary works
+
+<Steps>
+  <Step title="Freeze the data">
+    `python -m aipm.snapshot` fetches every provider, timestamps each row by its source release time, and writes `snapshots/<date>/` with a `manifest.json` of citable inputs.
+  </Step>
+  <Step title="Let the model propose">
+    `python -m aipm.controller` starts the MCP servers on that snapshot, runs a bounded tool loop, and asks for a `Candidate` constrained by JSON schema.
+  </Step>
+  <Step title="Let Lean decide">
+    The controller sends `[collected, analyzed, validate, publish]` to `aipm-check`. Lean checks allocation rules, freshness, and exact approval binding. Only a `published` verdict publishes.
+  </Step>
+  <Step title="Record and render">
+    The run is stored as `runs/<date>/<run_id>.json`. `python -m aipm.report` renders it. Rejected runs never show an allocation as published.
+  </Step>
+</Steps>
+
+## Read the results correctly
+
+<Note>
+The committed injected-case experiment prevented invalid publication in all 30 failure cases and published all 10 valid cases. These cases are synthetic fixtures. They do not measure investment performance, real-model failure frequency, or explanation quality. See [recorded results](/evaluation/results).
+</Note>
+
+The planning documents `docs/PLAN.md`, `docs/ROLES.md`, `docs/lean_spec.md`, and `docs/data_sources.md` remain in the repository as historical material. This suite documents the implementation as it exists. See [project context](/reference/project-context).

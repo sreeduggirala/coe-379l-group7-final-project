@@ -1,0 +1,33 @@
+---
+title: "Maintaining these docs"
+description: "Preview the Mintlify suite and preserve implementation accuracy."
+---
+
+This suite uses `docs/docs.json` and MDX pages. The configuration root is `docs/`; the rest of the repository remains a Python/Lean project. Existing planning Markdown is retained and linked as historical material.
+
+## Preview and validate
+
+Use a supported Node.js LTS environment and the current Mintlify CLI package, `mint`:
+
+```bash
+cd docs
+npx mint dev
+```
+
+Follow the CLI's available validation commands for the installed version and inspect navigation, code fences, tables, and Mermaid diagrams. The official [CLI installation guide](https://www.mintlify.com/docs/cli/install) documents supported Node versions and distinguishes `mint` from the legacy package. [Global settings](https://www.mintlify.com/docs/organize/settings) explains the `docs.json` configuration root and required fields.
+
+## Hosting
+
+For a Mintlify project connected to this repository, select `docs` as the documentation directory. Creating these source files does not provision hosting, connect an account, or publish a site. No hosted documentation URL is asserted here.
+
+## Review checklist
+
+- Link internal pages by root-relative route without `.mdx`.
+- Verify every navigation entry has a page and frontmatter title/description.
+- Use inline code for literal type syntax and comparison operators that MDX could parse as JSX.
+- Keep commands consistent with actual CLI argument parsers.
+- Tie results to named artifacts; distinguish recorded metrics from fresh measurements.
+- Update the source catalog, contract reference, reason codes, and guarantees when implementation changes.
+- Preserve historical planning files rather than presenting future plans as completed functionality.
+
+Use the repository map to identify the implementation behind each page. Source links target the GitHub repository for browsing; for exact reproducibility, record the commit used for the documentation review.

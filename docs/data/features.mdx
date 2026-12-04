@@ -1,0 +1,35 @@
+---
+title: "Computed features"
+description: "Deterministic arithmetic with citable IDs and source lineage."
+---
+
+Features are computed in Python before the model runs. Every feature has an ID `FEAT:<subject>:<name>@<date>`, numerical value, description, freshness class, observation timestamp, and contributing `inputs`. Models can cite a feature directly instead of inventing arithmetic from raw observations.
+
+## Price features
+
+| Name | Definition |
+| --- | --- |
+| `ret_1d`, `ret_5d`, `ret_20d` | `(latest - base) / abs(base) * 100`, over observations |
+| `vol_20d` | Sample standard deviation of 20 daily log returns × √252 × 100 |
+| `drawdown_252d` | Percentage below the maximum close in the last up-to-252 observations |
+| `zscore_60d` | Latest close minus mean of the previous 60 closes, divided by their sample standard deviation |
+
+The feature pipeline uses the `close` column. Lookbacks count observations, not elapsed calendar days. Insufficient history, zero denominators, invalid/nonfinite outputs, or nonpositive prices for log returns omit a feature. Drawdown can use less than a full year when history is short.
+
+## Macro features
+
+Absolute changes (`chg_<n>`) and percentage changes (`pct_<n>`) use lookbacks by freshness class: daily 5/20, weekly 1/4, monthly 1/12, quarterly 1/4. Daily series also get `zscore_60`. Irregular Treasury auction series are skipped. A percentage change in an index and a percentage-point change in a yield are different quantities; prompts should preserve the feature's meaning.
+
+Curve features are `10s2s`, `30s10s`, and `10y_minus_ffr`, using FRED DGS10−DGS2, DGS30−DGS10, and DGS10−DFF. They use the latest shared date and return percentage points.
+
+## Freshness and evidence
+
+A feature inherits the timestamp and class of its newest contributing observation. The manifest hashes its ID, value, and lineage. Lean sees this metadata and does not expand feature dependencies or reexecute the arithmetic. Old history may contribute to a fresh feature even though the historical rows themselves are not citable. This is deliberate, but not a formal guarantee of source correctness.
+
+Some MCP summaries also compute simple differences, such as CFTC net positions and changes or crypto seven-observation deltas. Those values remain grounded in snapshot rows, but do not necessarily receive a separate `FEAT:` identity. Prefer explicit features when the tool supplies them.
+
+## Implementation
+
+- [`src/aipm/features.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/features.py)
+- [`src/aipm/mcp_servers/macro.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/mcp_servers/macro.py)
+- [`tests/test_features.py`](https://github.com/sreeduggirala/fable-macro/blob/main/tests/test_features.py)

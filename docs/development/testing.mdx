@@ -1,0 +1,56 @@
+---
+title: "Testing and CI"
+description: "Offline tests, Lean proofs, fixtures, and differential validation."
+---
+
+```bash
+uv sync --locked
+cd lean
+lake build
+cd ..
+uv run pytest -q
+```
+
+The Python suite is designed around fixtures, mock responses, and scripted models. It does not require a live endpoint or source credentials for its ordinary checks. Some binary-dependent tests skip if Lean is not built; build it first for complete coverage.
+
+## Test layers
+
+| Area | Representative files |
+| --- | --- |
+| Contracts/config and schema export | `test_contracts.py`, `test_config.py` |
+| Provider parsing and retries | `test_ingest_*.py`, `test_resilience.py` |
+| Snapshot timing, files and features | `test_snapshot.py`, `test_features.py` |
+| MCP tool behavior | `test_mcp_servers.py` |
+| Model client and deployment flags | `test_llm.py` |
+| Bridge/process and fixture responses | `test_checker.py`, `test_lean_fixtures.py` |
+| Randomized Lean/oracle agreement | `test_differential.py` |
+| Controller and publication handling | `test_controller.py` |
+| Report escaping and status display | `test_report.py` |
+| Case generation and experiment commands | `test_eval_cases.py`, `test_eval_runs.py` |
+
+Hypothesis generates configurations, snapshots, weights, time boundaries, and mutated event sequences, comparing complete Lean/oracle responses including reason order and trace. This complements, rather than replaces, the formal proofs.
+
+## Lean build
+
+`lake build` type-checks formal code, executes `#guard` edge cases, checks theorem axiom expectations, and produces the native executable. The source scan in CI additionally rejects `sorry`/`admit` tokens in formal source paths.
+
+## CI jobs
+
+`.github/workflows/ci.yml` runs on pull requests and pushes to main. The Python job installs with `uv sync` and runs pytest. The Lean job installs elan, scans for unfinished proofs, builds Lean, then runs the full Python suite with the binary present.
+
+## Fixture regeneration
+
+```bash
+uv run python tests/fixtures/build_fixtures.py
+uv run python tests/fixtures/build_snapshot_small.py
+uv run python tests/fixtures/build_sample_reports.py
+uv run python eval/build_cases.py
+```
+
+Regeneration writes repository artifacts. Review the resulting diffs and preserve synthetic labels. Update schemas with `uv run python -m aipm.models` when contracts change. Tests should capture meaningful boundary behavior rather than merely restating implementation.
+
+## Implementation
+
+- [`.github/workflows/ci.yml`](https://github.com/sreeduggirala/fable-macro/blob/main/.github/workflows/ci.yml)
+- [`tests/test_differential.py`](https://github.com/sreeduggirala/fable-macro/blob/main/tests/test_differential.py)
+- [`tests/conftest.py`](https://github.com/sreeduggirala/fable-macro/blob/main/tests/conftest.py)

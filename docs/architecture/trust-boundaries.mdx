@@ -1,0 +1,64 @@
+---
+title: "Trust boundaries and limitations"
+description: "What the verified core establishes, and what stays outside its model."
+---
+
+The Lean proofs cover the checker's logic over structured inputs. Everything that produces those inputs, or acts on the verdict, is trusted but unproved.
+
+```mermaid
+flowchart LR
+    subgraph Untrusted
+        LLM[LLM output]
+        Prov[Provider responses]
+    end
+    subgraph Trusted["Trusted, not proved"]
+        Snap[Snapshot builder<br/>timestamps, lag rules]
+        Ctrl[Controller<br/>event construction]
+        Glue[JSON glue + Main.lean]
+        TC[Lean kernel, compiler, C toolchain]
+    end
+    subgraph Proved["Machine-checked"]
+        Spec[allocReasons, freshReasons, step, run]
+    end
+    Prov --> Snap --> Ctrl
+    LLM --> Ctrl --> Glue --> Spec
+```
+
+## Inputs to the theorems are already structured
+
+Lean receives a universe, limits, required keys, a candidate, selected snapshot metadata, and an event list. It proves properties of those values. Python, providers, files, clocks, JSON parsing, and process invocation sit outside the proof. The Python oracle provides differential evidence, not an independently verified implementation.
+
+`docs/lean_spec.md` lists the explicit assumptions: correct JSON glue (including the hand-written `Config` instance mapping `"universe"` to `assets`), trusted `observed_at` and `now` values, a `CheckerSnapshot` that reflects what the model saw, a controller that builds the events and publishes only on `published`, and a trusted Lean and C toolchain.
+
+## Metadata is not end-to-end provenance
+
+Each manifest input carries a SHA-256 of its normalized data row, and Lean compares the supplied snapshot structurally between approval and publication. However:
+
+- The MCP store does not recompute digests from the files it reads.
+- The checker receives input metadata, not source rows, and verifies no vendor signature.
+- `snapshot_id` is `<date>-asof` or `<date>-live`, not a content hash.
+
+Changing a checker snapshot between events is detected (`SnapshotChanged`). Changing CSV content while keeping manifest metadata intact is not. Keep immutable copies of snapshots that runs reference.
+
+## Freshness is a configured predicate
+
+An input passes when it is not in the future and its age is within its class limit. That does not prove the upstream timestamp or lag estimate is right. FRED supplies ALFRED release dates; BLS, EIA, Treasury, OFR, NY Fed, and GPR use [lag rules](/data/timestamps). Calendar and OFAC rows take the snapshot cutoff and class `reference`. Revised series and calendars are not uniformly reconstructed from archived vintages.
+
+Tool `stale` flags use the MCP reference time. Lean uses the request's `validate` and `publish` times. These can differ for live snapshots or an explicit `--now`.
+
+## Policy compliance is narrower than investment quality
+
+The checker does not enforce diversification, asset-class caps, volatility targets, turnover, transaction costs, expected return, or the truth of prose. Empty evidence passes. Cited IDs must exist and be fresh, but a claim need not follow from its input. Feature arithmetic is unproved Python.
+
+A valid empty weight list means 100% cash. A single 10,000-bps position is valid. Both are deliberate acceptance tests.
+
+## Failure handling
+
+| Failure | Behavior |
+| --- | --- |
+| Checker missing, timed out, non-zero exit, malformed stdout | `CheckerError`; checked runs record `rejected` with the message in `checker_error` and no reason codes |
+| Tool error or crash | Returned to the model as an error string; recorded with `is_error: true` |
+| Unknown tool name or bad JSON arguments | Error string to the model |
+| MCP startup failure, LLM config error, model transport exception | Can abort before a `RunResult` is written; `collect` logs such exceptions to `runs/failures.jsonl` |
+
+No operating-system sandbox restricts the MCP processes. Their read-only behavior is a property of the code, not an isolation guarantee.

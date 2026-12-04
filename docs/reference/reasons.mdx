@@ -1,0 +1,33 @@
+---
+title: "Rejection reasons"
+description: "All 16 shared reason codes and where they arise."
+---
+
+| Code | Meaning | Typical response |
+| --- | --- | --- |
+| `MissingInput` | Required key absent | Collect the required series/key |
+| `StaleInput` | Selected input exceeds class limit or has no usable configured limit | Refresh data and inspect class policy |
+| `FutureTimestamp` | Input later than judgment time | Correct timestamp/cutoff interpretation |
+| `UnknownAsset` | Weight references an asset outside universe | Use configured holdings; cash is implicit |
+| `DuplicateAsset` | Asset appears more than once | Consolidate the proposal |
+| `NegativeWeight` | Weight below zero | Correct the long-only allocation |
+| `WeightOver100` | Individual weight exceeds total | Correct the weight |
+| `TotalOver100` | Sum exceeds total | Correct total allocation |
+| `UnpricedAsset` | Positive holding has no selected price | Obtain its price or remove that holding |
+| `UnknownEvidence` | Cited ID absent from checker snapshot | Cite a real manifest input |
+| `StaleEvidence` | Cited input stale or future-dated | Cite suitable current evidence |
+| `MalformedCandidate` | Model output failed shape parsing | Inspect raw output and endpoint schema support |
+| `CandidateChanged` | Publish candidate differs from approved value | Publish exactly the approved object or validate anew |
+| `SnapshotChanged` | Publish snapshot differs from approved value | Use the approved snapshot or validate anew |
+| `ExpiredAtPublish` | Matching proposal fails recheck at publish time | Obtain fresh data and start a new validation |
+| `InvalidTransition` | Event out of order, or ignored after terminal state | Correct event sequence; inspect trace |
+
+Multiple reasons can appear together. A missing SPY observation may simultaneously violate required-input, held-price, and evidence rules. Reason lists are ordered by the checker implementation and tests compare this ordering.
+
+Technical failures such as a missing binary are `CheckerError` messages, not extra reason enum values. Terminal-state ignored events appear in trace reasons without changing the already published/rejected final state.
+
+## Implementation
+
+- [`src/aipm/models.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/models.py)
+- [`src/aipm/report.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/report.py)
+- [`lean/Aipm/Types.lean`](https://github.com/sreeduggirala/fable-macro/blob/main/lean/Aipm/Types.lean)

@@ -1,0 +1,37 @@
+---
+title: "Prompts and structured output"
+description: "What the model is asked to do and how its answer is constrained."
+---
+
+The three templates under `prompts/` are rendered with Python `string.Template`:
+
+| File | Role |
+| --- | --- |
+| `system.md` | Allocation task, allowed universe, evidence and behavior instructions |
+| `analyze.md` | Snapshot date, selected information domains, tool-round allowance |
+| `final.md` | Final candidate JSON request for the snapshot date |
+
+The system prompt receives universe names from portfolio configuration. The analysis prompt changes with selected source domains, which supports source ablations without pretending omitted tools were available.
+
+## Shape and policy are separate
+
+The client requests strict JSON-schema output. The controller then applies `Candidate.model_validate`. Extra fields, floating-point weights, missing required fields, and invalid date strings fail parsing. Negative integer weights intentionally survive the shape check so Lean can issue `NegativeWeight`.
+
+A model cannot set `state`, `approved`, or `published` in the contract. Approval and publication are workflow events constructed by the controller and judged by Lean.
+
+The JSON parser removes complete `<think>...</think>` blocks and tolerates a surrounding JSON code fence. It does not repair arbitrary JSON. One retry receives the parsing/schema error; after that, malformed output becomes a failure event.
+
+## Evidence discipline
+
+An evidence item pairs one `input_id` with one textual `claim`. Prefer provided `FEAT:` IDs for numerical changes. Existence/freshness of an ID is checked, but textual entailment is not. No-citation candidates are formally allowed; prompts requesting source-grounded explanations are stronger than the enforced minimum.
+
+## Changing prompts
+
+Keep placeholders aligned with `_template()` calls, test fake-model paths, and retain exact prompt versions when comparing experiments. A change in prompt, endpoint, model revision, source set, or context size can affect the output distribution even if the formal publication rules remain identical.
+
+## Implementation
+
+- [`prompts/system.md`](https://github.com/sreeduggirala/fable-macro/blob/main/prompts/system.md)
+- [`prompts/analyze.md`](https://github.com/sreeduggirala/fable-macro/blob/main/prompts/analyze.md)
+- [`prompts/final.md`](https://github.com/sreeduggirala/fable-macro/blob/main/prompts/final.md)
+- [`src/aipm/llm.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/llm.py)

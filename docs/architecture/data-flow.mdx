@@ -1,0 +1,75 @@
+---
+title: "Data flow of one run"
+description: "Step-by-step sequence from a snapshot directory to a recorded verdict."
+---
+
+This page traces `uv run python -m aipm.controller --as-of 2026-11-20` through every process and file it touches.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant CLI as controller.main
+    participant Run as controller.run
+    participant MCP as MCP servers (stdio)
+    participant LLM as LLM endpoint
+    participant Lean as aipm-check
+    participant Orc as aipm.oracle
+    participant FS as runs/ and reports/
+
+    CLI->>Run: target, sources, use_checker, now
+    Run->>Run: resolve_snapshot, load manifest + portfolio.yaml
+    Run->>MCP: spawn prices/news/macro with AIPM_SNAPSHOT
+    MCP-->>Run: list_tools (namespaced prices__*, news__*, macro__*)
+    loop up to max_tool_rounds (default 8)
+        Run->>LLM: chat(messages, tools)
+        LLM-->>Run: tool_calls or plain text
+        Run->>MCP: call_tool(name, args)
+        MCP-->>Run: compact JSON (truncated at 12,000 chars)
+    end
+    Run->>LLM: chat(final.md, schema=Candidate, thinking=False)
+    LLM-->>Run: JSON reply
+    Run->>Run: Candidate.model_validate (1 retry on failure)
+    Run->>Run: normal_path_request or malformed_request
+    Run->>Lean: CheckerRequest on stdin
+    Lean-->>Run: CheckerResponse on stdout
+    Run->>Orc: oracle.run(same request)
+    Orc-->>Run: CheckerResponse
+    Run->>FS: write runs/AS_OF/RUN_ID.json
+    CLI->>FS: --report renders HTML, Markdown, index
+```
+
+## Stages
+
+<AccordionGroup>
+  <Accordion title="1. Resolve and load" icon="folder-open">
+    `resolve_snapshot(target)` accepts a directory containing `manifest.json` or an ISO date meaning `snapshots/<date>`. The manifest is parsed as `SnapshotManifest`, and `config/portfolio.yaml` is loaded as `PortfolioConfig`. Judgment time `now` defaults to `default_now(as_of)`, which is 23:59:59 America/New_York on the snapshot date.
+  </Accordion>
+  <Accordion title="2. Collect (start servers)" icon="plug">
+    For each requested source, the controller spawns `sys.executable -m aipm.mcp_servers.<name>` with `AIPM_SNAPSHOT` set to the absolute snapshot path and `cwd` at the repository root. `mcp_tools_to_openai` namespaces each tool as `<server>__<tool>`. The time spent is `latency.collect_ms`.
+  </Accordion>
+  <Accordion title="3. Analyze (tool loop)" icon="magnifying-glass-chart">
+    The system prompt (`prompts/system.md`) lists the universe. The user prompt (`prompts/analyze.md`) names the date, selected sources, and round budget. Each round sends the full message list and tool schemas. Results longer than 12,000 characters are truncated. A token estimate of 3 characters per token, with 3,000 tokens reserved, stops the loop before the context fills. See [controller](/agent/controller).
+  </Accordion>
+  <Accordion title="4. Final answer" icon="file-code">
+    After the servers close, the controller appends `prompts/final.md` and calls the model with `schema=Candidate` and thinking disabled. A reply that fails JSON parsing or Pydantic validation is shown back to the model once. Two failures make the run a `MalformedCandidate`.
+  </Accordion>
+  <Accordion title="5. Check" icon="shield-check">
+    A parsed candidate yields `[collected, analyzed, validate(now), publish(candidate, snapshot, now + delay)]`, where `delay` is the measured seconds since the candidate arrived, at least 1. An unparsed one yields `[collected, fail(MalformedCandidate)]`. In checked mode the request goes to `aipm-check`. The oracle always evaluates the same request.
+  </Accordion>
+  <Accordion title="6. Record and render" icon="floppy-disk">
+    The `RunResult` is written to `<out>/<as_of>/<run_id>.json`, where `run_id` is `<UTC %Y%m%dT%H%M%SZ>-<6 hex chars>`. With `--report`, `aipm.report.render_run` writes the HTML and Markdown report and upserts `reports/index.json`.
+  </Accordion>
+</AccordionGroup>
+
+## Files read and written
+
+| Path | Read or written | By |
+| --- | --- | --- |
+| `snapshots/<date>/manifest.json` | Read | Controller, MCP store, report |
+| `snapshots/<date>/*.csv`, `*.jsonl`, `features.json` | Read | MCP store |
+| `config/portfolio.yaml` | Read | Controller, MCP store, report |
+| `config/sources.yaml` | Read | MCP servers (labels), snapshot builder |
+| `prompts/*.md` | Read | Controller |
+| `lean/.lake/build/bin/aipm-check` | Executed | `aipm.checker` |
+| `runs/<as_of>/<run_id>.json` | Written | Controller |
+| `reports/<as_of>/<run_id>.{html,md}`, `reports/index.{json,html}` | Written | Report renderer |

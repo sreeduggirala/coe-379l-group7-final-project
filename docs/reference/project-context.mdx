@@ -1,0 +1,29 @@
+---
+title: "Project context and references"
+description: "Original scope, planning records, and implementation authorities."
+---
+
+## Project documents
+
+- [Original proposal](https://github.com/sreeduggirala/fable-macro/blob/main/proposal/proposal.md): motivating problem and intended experiments.
+- [Implementation plan](https://github.com/sreeduggirala/fable-macro/blob/main/docs/PLAN.md): staged implementation and PR ownership.
+- [Roles](https://github.com/sreeduggirala/fable-macro/blob/main/docs/ROLES.md): original team responsibilities.
+- [Lean specification notes](https://github.com/sreeduggirala/fable-macro/blob/main/docs/lean_spec.md): formal properties in plain language.
+- [Contribution guide](https://github.com/sreeduggirala/fable-macro/blob/main/CONTRIBUTING.md): existing repository workflow.
+- [Evaluation protocol](https://github.com/sreeduggirala/fable-macro/blob/main/eval/README.md) and [committed results](https://github.com/sreeduggirala/fable-macro/blob/main/eval/results/summary.md): distinguish implemented experiments from completed measurements.
+
+Planning documents describe historical intent and may contain superseded commands or assumptions. Current implementation and generated artifacts are the authority for behavior and measured results. This suite preserves those files rather than rewriting project history.
+
+## Technology documentation
+
+- [Lean 4 documentation](https://lean-lang.org/documentation/): language and proof environment.
+- [Model Context Protocol](https://modelcontextprotocol.io/): protocol concepts and transports.
+- [Pydantic](https://docs.pydantic.dev/): validation and schema generation.
+- [uv](https://docs.astral.sh/uv/): Python project environment.
+- [Mintlify settings](https://www.mintlify.com/docs/organize/settings) and [CLI installation](https://www.mintlify.com/docs/cli/install): documentation configuration and preview tooling.
+
+These links are further-reading entry points. Runtime behavior is documented from the checked-in code and pinned environment rather than assuming every upstream latest release matches this project.
+
+## Reading paths
+
+New users can follow [quickstart](/getting-started/quickstart), [controller](/agent/controller), and [reports](/agent/reports). Contributors should read [repository map](/architecture/repository-map), [contracts](/reference/contracts), and [testing](/development/testing). Reviewers assessing the central claim should start with [guarantees](/verification/guarantees), [trust boundaries](/architecture/trust-boundaries), and [recorded results](/evaluation/results).

@@ -1,0 +1,36 @@
+---
+title: "Troubleshooting"
+description: "Diagnose collection, model, checker, and report failures."
+---
+
+| Symptom | Inspect | Action |
+| --- | --- | --- |
+| Missing snapshot | Date/directory and `manifest.json` | Use an existing snapshot or build into a known output root |
+| Builder succeeds but run rejects | `coverage_notes`, `required_keys`, latest input times | Restore missing provider data; success is not completeness |
+| FRED required keys missing despite BLS rows | Input `key` namespace | Collect FRED IDs required by policy; similar series are not substitutes |
+| Historical news missing/stale | Actual feed rows and coverage notes | Use archived data where available; report coverage limitations |
+| `LLMConfigError` | Base URL, model name, thinking-control value | Correct `.env`; use exact served model and `/v1` base |
+| Model HTTP/schema error | Endpoint capabilities and smoke script | Verify tool calls and JSON-schema support for that endpoint |
+| Tool loop reaches budget | `errors`, tool chars, context setting | Narrow queries; match server/client context before increasing it |
+| Slow local completion | `model_ms`, completion tokens, server settings | Check active thinking phase and model loading |
+| MCP tool errors | `tool_calls[].is_error`, args, actual snapshot files | Correct names/filters or incomplete input data |
+| Checker missing | `checker_error`, binary override | Run `lake build` from `lean/` |
+| Checker exit 2 | Serialized request and schema agreement | Rebuild matching code; validate the full request contract |
+| `ExpiredAtPublish` | Validation/publication timestamps and boundary ages | Obtain fresh data; do not treat prior approval as permanent |
+| Published final state plus trace `InvalidTransition` | Events after first publication | Terminal events are ignored; inspect double-publish behavior |
+| Report has missing source metadata | `run.snapshot_dir` and manifest | Restore matching archived snapshot |
+| Batch report renders no evaluation runs | Directory nesting | Pass an arm directory, such as `--all runs/checker` |
+
+## Distinguish technical failure from policy rejection
+
+A well-formed Lean rejection carries reasons. A checker launch/timeout/response failure records `checker_error` and rejects without a fabricated reason code. A model transport or initialization failure may abort before a run file exists; evaluation collection records such failures in its JSONL log.
+
+## Source maintenance
+
+Farside HTML, NY Fed/GPR workbooks, and feed formats can change. Kalshi market selections and calendar dates require maintenance. Test an adapter with mocked/recorded responses before revising normalization, and preserve source timing assumptions in the documentation. Use [source details](/data/sources) to locate the correct module.
+
+## Implementation
+
+- [`src/aipm/controller.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/controller.py)
+- [`src/aipm/checker.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/checker.py)
+- [`docs/data_sources.md`](https://github.com/sreeduggirala/fable-macro/blob/main/docs/data_sources.md)

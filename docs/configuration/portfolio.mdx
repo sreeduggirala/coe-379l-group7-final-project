@@ -1,0 +1,50 @@
+---
+title: "Portfolio policy"
+description: "The configured universe, implicit cash, mandatory inputs, and freshness limits."
+---
+
+`config/portfolio.yaml` is the shared policy source. Python loads it as `PortfolioConfig`, and every checker request carries a converted `CheckerConfig` with age limits in seconds.
+
+## Allocation units
+
+The default total is 10,000 integer basis points. A weight of 2,500 means 25%. Cash is `total_bps - sum(weights)`, so `CASH` must not appear as an explicit asset. Weights are a list, preserving duplicates so they can be rejected instead of silently collapsed by JSON object parsing.
+
+The config contains 63 distinct assets in nine groups. Groups are prompt and report labels, not allocation caps.
+
+| Group | Assets |
+| --- | --- |
+| US broad equity | SPY, QQQ, IWM, RSP |
+| US sectors | XLK, XLF, XLE, XLV, XLI, XLY, XLP, XLU, XLB, XLRE, XLC |
+| Industries and themes | SMH, IGV, KBE, KRE, XBI, ITA, ITB, IYT, CIBR, ICLN, URA, REMX, LIT, GDX, COPX, XOP, OIH |
+| International equity | EFA, EEM, FXI, EWJ, INDA, EWZ |
+| Fixed income | SHY, IEF, TLT, TIP, LQD, HYG, EMB |
+| Commodities | GLD, SLV, PPLT, PALL, CPER, USO, UNG, DBA, DBC |
+| Crypto exposure | IBIT, ETHA |
+| Single stocks | AAPL, MSFT, NVDA, GOOGL, AMZN, META |
+| Currency | UUP |
+
+## Mandatory inputs
+
+Every checked publication requires `PRICE:SPY`, `FRED:DGS10`, `FRED:DFF`, `FRED:CPIAUCSL`, `FRED:UNRATE`, and `NEWS:FED`. The last key is shared across Federal Reserve feed items: one fresh item suffices. Every strictly positive holding additionally requires a fresh `PRICE:<asset>` observation. Missing prices for unheld assets do not block a candidate.
+
+## Maximum ages
+
+| Class | Calendar days | Typical use |
+| --- | --- | --- |
+| `daily` | 4 | Closing prices, daily rates |
+| `news` | 7 | Headlines and communications |
+| `weekly` | 10 | CFTC, EIA, claims, weekly balance sheets |
+| `monthly` | 45 | CPI, employment, PCE |
+| `quarterly` | 120 | GDP |
+| `reference` | 7 | Calendar and OFAC reference rows |
+
+An observation exactly at its limit is fresh. A future timestamp is invalid. Limits are evaluated again at publication, so an input on the approval boundary can expire one second later.
+
+## Changing policy
+
+Add allowed holdings here and ensure the price ingestion configuration includes them. Update fixtures and tests when changing policy. The config validator rejects duplicate tickers across groups and an explicit `CASH` asset. It does not replace review of the economic policy or all possible configuration values. Preserve the policy used for an experiment alongside its artifacts: a run record does not embed the complete portfolio YAML.
+
+## Implementation
+
+- [`config/portfolio.yaml`](https://github.com/sreeduggirala/fable-macro/blob/main/config/portfolio.yaml)
+- [`src/aipm/models.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/models.py)
