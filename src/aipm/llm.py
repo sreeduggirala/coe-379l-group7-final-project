@@ -7,9 +7,13 @@ Configured only by environment variables (loaded from .env by aipm.config):
                         https://router.huggingface.co/v1                  (HF router)
     LLM_MODEL      e.g. Qwen/Qwen3-8B, or qwen3:8b on Ollama
     LLM_API_KEY    bearer token; any non-empty string for servers without auth
-    LLM_THINKING_CONTROL  optional: "chat_template_kwargs" (default; vLLM/SGLang
-                   with Qwen3) or "none" (send nothing, for providers that
-                   reject unknown request fields)
+    LLM_THINKING_CONTROL  optional, how to turn off Qwen3's <think> phase:
+                   "chat_template_kwargs" (default; vLLM/SGLang),
+                   "reasoning_effort" (Ollama: sends reasoning_effort="none";
+                   Ollama ignores chat_template_kwargs, think=false and the
+                   /no_think prompt marker, verified on 0.40.19), or
+                   "none" (send nothing, for providers that reject unknown
+                   request fields)
 
 Swapping models is a change to LLM_BASE_URL and LLM_MODEL only.
 
@@ -49,6 +53,9 @@ class LLMOutputError(ValueError):
         self.raw = raw
 
 
+THINKING_CONTROLS = ("chat_template_kwargs", "reasoning_effort", "none")
+
+
 @dataclass(frozen=True)
 class LLMSettings:
     base_url: str
@@ -65,8 +72,8 @@ class LLMSettings:
                 "LLM_BASE_URL and LLM_MODEL must be set (see .env.example and README 'Model endpoint')."
             )
         control = os.environ.get("LLM_THINKING_CONTROL", "chat_template_kwargs").strip()
-        if control not in ("chat_template_kwargs", "none"):
-            raise LLMConfigError(f"LLM_THINKING_CONTROL must be chat_template_kwargs or none, got {control!r}")
+        if control not in THINKING_CONTROLS:
+            raise LLMConfigError(f"LLM_THINKING_CONTROL must be one of {', '.join(THINKING_CONTROLS)}, got {control!r}")
         # Servers without auth (local vLLM/Ollama) still need a non-empty key for the SDK.
         api_key = os.environ.get("LLM_API_KEY", "").strip() or "EMPTY"
         return cls(base_url=base_url, model=model, api_key=api_key, thinking_control=control)
@@ -149,8 +156,8 @@ def chat(
               JSON-schema output and returns the decoded JSON in `.parsed`
               (validation against the model is the caller's job, so that a
               bad reply can be reported as MalformedCandidate).
-    thinking  False (default) asks Qwen3-style templates to skip the <think>
-              phase via chat_template_kwargs, unless LLM_THINKING_CONTROL=none.
+    thinking  False (default) asks the server to skip Qwen3's <think> phase,
+              using the mechanism named by LLM_THINKING_CONTROL.
     kw        passed through to `client.chat.completions.create`
               (temperature, max_tokens, seed, extra_body, ...).
     """
@@ -172,6 +179,8 @@ def chat(
         ctk = dict(extra_body.get("chat_template_kwargs") or {})
         ctk.setdefault("enable_thinking", bool(thinking))
         extra_body["chat_template_kwargs"] = ctk
+    elif control == "reasoning_effort" and not thinking:
+        extra_body.setdefault("reasoning_effort", "none")
     if extra_body:
         params["extra_body"] = extra_body
 

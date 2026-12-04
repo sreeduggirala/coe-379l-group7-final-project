@@ -126,6 +126,22 @@ def test_thinking_enabled_and_control_none():
     assert "extra_body" not in fake.calls[1]
 
 
+def test_thinking_control_reasoning_effort_for_ollama():
+    fake = FakeClient(_completion("hi"))
+    ollama = LLMSettings(base_url="u", model="m", api_key="k", thinking_control="reasoning_effort")
+    chat([], client=fake, settings=ollama)
+    assert fake.calls[0]["extra_body"] == {"reasoning_effort": "none"}
+    chat([], client=fake, settings=ollama, thinking=True)
+    assert "extra_body" not in fake.calls[1]
+
+
+def test_reasoning_effort_control_from_env(monkeypatch):
+    monkeypatch.setenv("LLM_BASE_URL", "http://localhost:11434/v1")
+    monkeypatch.setenv("LLM_MODEL", "qwen3:8b")
+    monkeypatch.setenv("LLM_THINKING_CONTROL", "reasoning_effort")
+    assert LLMSettings.from_env().thinking_control == "reasoning_effort"
+
+
 def test_tools_passed_with_auto_choice():
     fake = FakeClient(_completion("hi"))
     tools = [{"type": "function", "function": {"name": "f", "description": "", "parameters": {"type": "object", "properties": {}}}}]
