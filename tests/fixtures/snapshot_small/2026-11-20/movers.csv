@@ -1,0 +1,5 @@
+input_id,observed_at,source,date,direction,rank,ticker,name,pct_change,price,volume
+MOVER:gainers:1@2026-11-20,2026-11-20T21:00:00+00:00,market_movers,2026-11-20,gainers,1,SYNG1,Synthetic gainers 1,9,11.0,1000
+MOVER:gainers:2@2026-11-20,2026-11-20T21:00:00+00:00,market_movers,2026-11-20,gainers,2,SYNG2,Synthetic gainers 2,8,12.0,2000
+MOVER:losers:1@2026-11-20,2026-11-20T21:00:00+00:00,market_movers,2026-11-20,losers,1,SYNL1,Synthetic losers 1,-9,11.0,1000
+MOVER:losers:2@2026-11-20,2026-11-20T21:00:00+00:00,market_movers,2026-11-20,losers,2,SYNL2,Synthetic losers 2,-8,12.0,2000
