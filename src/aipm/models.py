@@ -355,6 +355,63 @@ class CheckerResponse(_Strict):
 
 
 # --------------------------------------------------------------------------
+# 4. Controller run record (PR 10): one JSON file per run in runs/<as_of>/
+# --------------------------------------------------------------------------
+
+
+class ToolCallRecord(_Strict):
+    server: str | None = Field(description="MCP server (prices/news/macro); None if the name was unknown.")
+    tool: str
+    args: dict = Field(default_factory=dict)
+    input_ids: list[str] = Field(default_factory=list, description="input_ids present in the tool result.")
+    is_error: bool = False
+    chars: int = Field(0, description="Length of the tool result text sent to the model.")
+
+
+class StageLatency(_Strict):
+    collect_ms: float = 0.0  # start MCP servers + list tools
+    model_ms: float = 0.0  # all LLM calls (tool loop + final JSON), excluding tool execution
+    tools_ms: float = 0.0  # MCP tool execution
+    check_ms: float = 0.0  # Lean checker subprocess
+    total_ms: float = 0.0
+
+
+class RunResult(_Strict):
+    """Everything about one controller run, for reports and evaluation.
+
+    `published` is true only when Lean returned `published` (use_checker) or,
+    in the no-checker baseline, when the model output parsed. `oracle` is the
+    independent Python verdict on the same events, recorded in both modes so
+    the evaluation can count invalid publications.
+    """
+
+    run_id: str
+    created_at: datetime
+    as_of: str
+    snapshot_id: str
+    snapshot_dir: str
+    sources: list[str]
+    servers: list[str] = Field(description="MCP servers actually started.")
+    use_checker: bool
+    model: str | None
+    now: int = Field(description="Judgment time (Unix s) used for validate; publish uses now + publish_delay_s.")
+    publish_delay_s: int
+    candidate: Candidate | None
+    raw_output: str | None = Field(description="Last model reply when it failed to parse.")
+    checker: CheckerResponse | None
+    checker_error: str | None
+    oracle: CheckerResponse | None
+    final_state: WorkflowState
+    reasons: list[Reason]
+    published: bool
+    tool_calls: list[ToolCallRecord]
+    llm_calls: int
+    usage: dict[str, int]
+    latency: StageLatency
+    errors: list[str]
+
+
+# --------------------------------------------------------------------------
 # Schema export
 # --------------------------------------------------------------------------
 
@@ -364,6 +421,7 @@ _SCHEMA_MODELS: dict[str, type[BaseModel]] = {
     "checker_request": CheckerRequest,
     "checker_response": CheckerResponse,
     "portfolio_config": PortfolioConfig,
+    "run_result": RunResult,
 }
 
 
