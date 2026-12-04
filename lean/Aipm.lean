@@ -3,3 +3,7 @@ import Aipm.Allocation
 import Aipm.Freshness
 import Aipm.Workflow
 import Aipm.Tests
+import Aipm.Proofs.Allocation
+import Aipm.Proofs.Freshness
+import Aipm.Proofs.Workflow
+import Aipm.Proofs.Axioms
