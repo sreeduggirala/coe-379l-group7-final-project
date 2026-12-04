@@ -247,12 +247,12 @@ Suggested roles (fill in names in `docs/ROLES.md`): **A** Lean specification and
 - Acceptance: 20 or more snapshot directories are committed, each with a manifest that validates against the schema.
 
 ### PR 8: `feat/mcp-servers`
-- Three FastMCP servers in `src/aipm/mcp_servers/` (official `mcp` SDK, stdio transport). They read only from the snapshot directory given by `AIPM_SNAPSHOT`, so the model cannot see data outside the frozen snapshot.
-  - **prices:** `list_assets`, `get_prices(ticker, lookback)`, `get_features(ticker)`, `get_movers()`, `get_crypto()`, `get_prediction_markets()`
-  - **news:** `get_headlines(since, sources?)`, `get_fed_communications()`, `get_regulatory(since)` (Federal Register, Congress, OFAC), `get_calendar(days_ahead)`
-  - **macro:** `list_series()`, `get_series(id, lookback)`, `get_macro_dashboard()` (latest value, change and freshness per key series), `get_positioning(market)` (CFTC), `get_liquidity()` (repo, RRP, term premium)
-- Every returned item includes its `input_id`, which the model must cite as evidence.
-- Tests use the SDK's in-memory client session against `tests/fixtures/snapshot_min`. Document how to inspect the servers with `npx @modelcontextprotocol/inspector`.
+- Three stdio MCP servers in `src/aipm/mcp_servers/`, built on the official `mcp` SDK v2, where FastMCP is now `MCPServer`. They read only from the snapshot directory given by `AIPM_SNAPSHOT`, so the model cannot see data outside the frozen snapshot. `src/aipm/mcp_servers/README.md` covers running them and the Inspector.
+  - **prices:** `list_assets(group?)`, `get_prices(ticker, lookback)`, `get_features(ticker)`, `get_market_context()` (indices, VIX, dollar, FX, futures), `get_movers()`, `get_crypto()`, `get_prediction_markets()`
+  - **news:** `get_headlines(since?, sources?, limit)`, `get_fed_communications(limit)`, `get_regulatory(since?, limit)` (Federal Register, Congress, OFAC), `get_calendar(days_ahead)`
+  - **macro:** `list_series(prefix?)`, `get_series(id, lookback)`, `get_macro_dashboard()` (latest value, key change and freshness per headline series, plus curve slopes), `get_positioning(market?, limit)` (CFTC net positions and week-over-week change), `get_liquidity()` (Fed balance sheet, RRP, SOFR, OFR repo, term premium, debt, recent auctions)
+- Every returned item includes its `input_id`, `observed_at`, `age_d`, `stale` and `citable` (whether the id is in the manifest). Replies are compact one-line JSON with capped lists and rounded numbers.
+- Tests call every tool through the SDK's in-memory `Client` against `tests/fixtures/snapshot_small/`, a synthetic snapshot written by `tests/fixtures/build_snapshot_small.py` through the real pipeline.
 - Acceptance: all tools return fixture data in tests.
 
 ### PR 9: `feat/llm-host`

@@ -1,0 +1,2 @@
+{"input_id": "CAL:5adcbdeef866", "key": "CAL:fomc", "observed_at": "2026-11-21T04:59:59+00:00", "source": "calendar", "category": "fomc", "event_date": "2026-12-09", "title": "FOMC meeting", "detail": "synthetic", "provider": "manual"}
+{"input_id": "CAL:528208c46b3f", "key": "CAL:macro_release", "observed_at": "2026-11-21T04:59:59+00:00", "source": "calendar", "category": "macro_release", "event_date": "2026-12-10", "title": "CPI (Nov)", "detail": "synthetic", "provider": "manual"}
