@@ -1,0 +1,1 @@
+{"input_id": "OFAC:99999@2026-11-19", "key": "OFAC:OFAC_SDN", "observed_at": "2026-11-21T04:59:59+00:00", "source": "ofac_sanctions", "list_name": "OFAC_SDN", "entity_id": "99999", "entity_name": "SYNTHETIC ENTITY", "program": "SYN", "action": "add", "action_date": "2026-11-19", "detail": null}

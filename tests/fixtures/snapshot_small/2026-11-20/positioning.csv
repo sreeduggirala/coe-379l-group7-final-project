@@ -1,0 +1,7 @@
+input_id,observed_at,source,report_type,market_name,cftc_code,report_date,lev_money_positions_long,lev_money_positions_short,noncomm_positions_long_all,noncomm_positions_short_all,open_interest_all
+CFTC:legacy_futures_only:088691@2026-11-03,2026-11-06T23:00:00+00:00,cftc,legacy_futures_only,GOLD - COMMODITY EXCHANGE INC.,088691,2026-11-03,50.0,80.0,300.0,100.0,1000.0
+CFTC:legacy_futures_only:088691@2026-11-10,2026-11-13T23:00:00+00:00,cftc,legacy_futures_only,GOLD - COMMODITY EXCHANGE INC.,088691,2026-11-10,50.0,81.0,310.0,100.0,1000.0
+CFTC:legacy_futures_only:088691@2026-11-17,2026-11-20T23:00:00+00:00,cftc,legacy_futures_only,GOLD - COMMODITY EXCHANGE INC.,088691,2026-11-17,50.0,82.0,320.0,100.0,1000.0
+CFTC:tff_futures_and_options:13874+@2026-11-03,2026-11-06T23:00:00+00:00,cftc,tff_futures_and_options,S&P 500 Consolidated - CHICAGO MERCANTILE EXCHANGE,13874+,2026-11-03,50.0,80.0,300.0,100.0,1000.0
+CFTC:tff_futures_and_options:13874+@2026-11-10,2026-11-13T23:00:00+00:00,cftc,tff_futures_and_options,S&P 500 Consolidated - CHICAGO MERCANTILE EXCHANGE,13874+,2026-11-10,50.0,81.0,310.0,100.0,1000.0
+CFTC:tff_futures_and_options:13874+@2026-11-17,2026-11-20T23:00:00+00:00,cftc,tff_futures_and_options,S&P 500 Consolidated - CHICAGO MERCANTILE EXCHANGE,13874+,2026-11-17,50.0,82.0,320.0,100.0,1000.0
