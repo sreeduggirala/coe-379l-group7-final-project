@@ -23,16 +23,15 @@ echo '<CheckerRequest JSON>' | .lake/build/bin/aipm-check
 
 - **Terminal states absorb events.** `published` and `rejected` ignore later events, so nothing is published twice and a rejection can't be undone. `run` records an ignored event in the trace as `InvalidTransition`.
 - **Approval stores the exact candidate and snapshot.** `publish` must carry structurally equal values (`DecidableEq`, no hashing), and `checkAll` runs again at the publish time, so data that expires after approval gives `ExpiredAtPublish`.
-- **Freshness covers every input in the checker's snapshot.** Python sends only the latest observation of each required key plus the cited inputs (`CheckerSnapshot.from_manifest`), so older history used for features doesn't count against freshness.
+- **Freshness covers every input in the checker's snapshot.** Python sends only the latest observation of each required key, the latest price of each held asset, and the cited inputs (`CheckerSnapshot.from_manifest`), so older history used for features doesn't count against freshness.
 
-## PR 5: proofs to add in `Aipm/Proofs/`
+## Proofs (`Aipm/Proofs/`)
 
-1. `allocReasons_eq_nil_iff : allocReasons cfg c = [] ↔ ValidAlloc cfg c` (soundness and completeness). This needs `noDup l = true ↔ l.Nodup`, using `List.nodup_cons`.
-2. `freshReasons_eq_nil_iff : freshReasons cfg s c now = [] ↔ Fresh cfg s c now`. The two stale-input filters together cover every input: split on `isRequired cfg i || !isCited c i`.
-3. `checkAll_eq_nil_iff`, which combines 1 and 2.
-4. `Inv`: `approved s c t` and `published s c t` both satisfy `ValidAlloc cfg c ∧ Fresh cfg s c t`.
-5. `inv_init`, `step_preserves`, and `reachable_inv` (by induction on `Reachable`).
-6. `published_sound : Reachable cfg (.published s c t) → ValidAlloc cfg c ∧ Fresh cfg s c t`.
-7. `publish_requires_match`: if `step cfg (.approved s c t) (.publish c' s' now) = .published ..` then `c' = c ∧ s' = s`.
-8. `approved_only_via_validate` and `published_only_via_publish`.
-9. A corollary combining `run_fst` and `reachable_inv`: if `aipm-check` outputs `published`, the allocation is valid and fresh at publish time.
+All machine-checked by `lake build`, with no `sorry`, no custom axioms and no `native_decide`. `Proofs/Axioms.lean` pins `#print axioms` for the headline theorems to `[propext, Classical.choice, Quot.sound]`, so the build fails if any of them ever depends on `sorryAx` or a new axiom. See [docs/lean_spec.md](../docs/lean_spec.md) for the properties in plain language.
+
+| File | Theorems |
+|---|---|
+| `Proofs/Allocation.lean` | `noDup_iff`, `allocReasons_eq_nil_iff` (with `allocReasons_sound`, `allocReasons_complete`) |
+| `Proofs/Freshness.lean` | `withinLimit_iff`, `stale_clauses_iff`, `freshReasons_eq_nil_iff` (with `freshReasons_sound`, `freshReasons_complete`) |
+| `Proofs/Workflow.lean` | `checkAll_eq_nil_iff`, `Inv`, `approved_only_via_validate`, `published_only_via_publish`, `publish_requires_match`, `inv_init`, `step_preserves`, `reachable_inv`, `published_sound`, `foldl_step_reachable`, `run_published_sound` |
+| `Proofs/Axioms.lean` | Axiom audit (`#guard_msgs` on `#print axioms`) |
