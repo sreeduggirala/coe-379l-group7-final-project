@@ -1,0 +1,74 @@
+---
+title: "Snapshot store and reply envelope"
+description: "aipm.mcp_servers._store: lazy file access, freshness metadata, and compact JSON."
+---
+
+All three servers share one `Store` per process, built from the snapshot directory.
+
+## `Store`
+
+```python
+Store(snapshot_dir: Path)
+```
+
+On construction it parses `manifest.json`, indexes inputs by ID (`by_id`), loads the portfolio config, converts `freshness_days` to seconds (`limits_s`), and sets the reference time:
+
+| Manifest `mode` | `ref_time` |
+| --- | --- |
+| `as_of` | `as_of_cutoff(as_of)`: 23:59:59 New York on the as-of date |
+| `live` | `manifest.created_at` |
+
+### Lazy properties
+
+Each is a `cached_property` and returns an empty frame or list when the file is absent.
+
+| Property | File | Ordering |
+| --- | --- | --- |
+| `prices` | `prices.csv` | By ticker, date |
+| `macro` | `macro.csv` | By series_id, obs_date |
+| `positioning` | `positioning.csv` | As stored |
+| `crypto` | `crypto.csv` | As stored |
+| `movers` | `movers.csv` | As stored |
+| `news` | `news.jsonl` | Newest `observed_at` first |
+| `calendar` | `calendar.jsonl` | By `event_date` |
+| `sanctions` | `sanctions.jsonl` | As stored |
+| `features` | `features.json` | As stored |
+| `features_by_subject` | derived | Grouped by `subject` |
+
+### `freshness(input_id, observed_at=None, cls=None)`
+
+If `input_id` is in the manifest, its manifest `observed_at` and `cls` win. Otherwise the caller's values are used. With no timestamp at all, it returns `{"input_id": ..., "citable": false}`.
+
+<ResponseField name="input_id" type="string">The ID to cite.</ResponseField>
+<ResponseField name="observed_at" type="string">UTC ISO timestamp.</ResponseField>
+<ResponseField name="age_d" type="number">Age in days at `ref_time`, one decimal.</ResponseField>
+<ResponseField name="stale" type="boolean | null">`true` if older than the class limit or in the future; `null` if the class has no limit.</ResponseField>
+<ResponseField name="citable" type="boolean">`true` only if the ID is in the manifest. History rows are context; citing them yields `UnknownEvidence`.</ResponseField>
+
+`citable` does not mean a claim is true, and `stale` is advisory. Lean re-evaluates the selected inputs at the request's own times.
+
+### Other helpers
+
+| Helper | Behavior |
+| --- | --- |
+| `header()` | `{"snapshot_id", "as_of", "reference_time"}`, prepended to every reply |
+| `price_observed_at(row)` | 16:00 New York on the row date (17:00 for `databento_futures`) |
+| `snapshot_dir_from_env()` | Reads `AIPM_SNAPSHOT`; raises `RuntimeError` if unset or missing `manifest.json` |
+| `num(x, nd=4)` | Rounds; NaN becomes `null`; integers of at least 100,000 stay integers |
+| `dumps(obj)` | Compact JSON (`separators=(",", ":")`, `ensure_ascii=False`) |
+
+## Envelope example
+
+```json get_series reply (abridged)
+{"snapshot_id":"2026-11-20-asof","as_of":"2026-11-20","reference_time":"2026-11-21T04:59:59+00:00",
+ "series_id":"FRED:CPIAUCSL","label":"CPI, all items (SA)","release_basis":"alfred_initial_release",
+ "rows":[{"period":"2026-10","value":330.1,"input_id":"FRED:CPIAUCSL@2026-10",
+          "observed_at":"2026-11-13T00:00:00+00:00","age_d":8.2,"stale":false,"citable":true}],
+ "features":[{"name":"pct_12","value":2.9,"input_id":"FEAT:FRED:CPIAUCSL:pct_12@2026-10", "...": "..."}]}
+```
+
+Values above are illustrative of shape only.
+
+## Errors
+
+Tools raise `mcp.server.mcpserver.exceptions.ToolError` for unknown tickers, groups, series, feeds, markets, and malformed dates. Messages list the valid choices where practical. The SDK returns these as tool errors, which the controller forwards to the model.

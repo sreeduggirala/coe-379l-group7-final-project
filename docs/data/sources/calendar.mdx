@@ -1,0 +1,35 @@
+---
+title: "calendar"
+description: "Upcoming catalysts: FOMC meetings, macro releases, Treasury auctions, and mega-cap earnings."
+---
+
+`src/aipm/ingest/calendar.py` assembles forward-looking events from four free sources.
+
+| | |
+| --- | --- |
+| Server | `news` |
+| Snapshot file | `calendar.jsonl` |
+| Key / input ID | `CAL:<category>` / `CAL:<12-hex of event_id>` |
+| Class | `reference` |
+| `observed_at` | The snapshot cutoff |
+
+## Sources
+
+| Function | Category | Upstream | `source_url` |
+| --- | --- | --- | --- |
+| `fomc_meetings()` | `fomc` | [`config/calendar.yaml`](/configuration/calendar) | federalreserve.gov FOMC calendar |
+| `macro_releases()` | `macro_release` | `config/calendar.yaml` | BLS release schedule |
+| `upcoming_treasury_auctions(days_ahead=45)` | `treasury_auction` | FiscalData `v1/accounting/od/auctions_query`, `auction_date` from today to +45 days | FiscalData upcoming auctions |
+| `mega_cap_earnings()` | `mega_cap_earnings` | `yfinance.Ticker(t).calendar["Earnings Date"]` for AAPL, MSFT, NVDA, GOOGL, AMZN, META | Yahoo earnings calendar |
+
+Each row has `event_id` (sha1 of category, date, detail), `event_date`, `category`, `title`, `detail`, `source`. Earnings dates are estimates; a moved estimate becomes a new row. Only the auctions request uses `with_retries`; earnings failures per ticker print a warning.
+
+## Normalization
+
+`norm_calendar` keeps events with `event_date` from the as-of date through 60 days later. `provider` keeps the original `source`.
+
+## Point-in-time behavior
+
+Auctions and earnings are fetched relative to **today**, not the as-of date. For a historical snapshot, past auctions and earnings that happened between `as_of` and today are missing, while the YAML-based FOMC and macro dates reconstruct correctly. Treat current estimates as current knowledge, not archived history.
+
+Tool: [`get_calendar`](/mcp/news).

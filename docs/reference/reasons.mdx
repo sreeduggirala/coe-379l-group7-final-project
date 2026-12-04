@@ -1,33 +1,50 @@
 ---
-title: "Rejection reasons"
-description: "All 16 shared reason codes and where they arise."
+title: "Reason codes"
+description: "All 16 rejection reasons, which rule emits each, and how to respond."
 ---
 
-| Code | Meaning | Typical response |
+`Reason` is a closed enum shared by `aipm.models` and `Aipm/Types.lean`. `tests/test_contracts.py` asserts the Python enum has exactly 16 values and that unknown reason strings fail validation. Reasons appear in the fixed order below because `checkAll` concatenates allocation reasons, then freshness reasons, and each rule emits at most one.
+
+## Allocation
+
+| Code | Emitted when | Fix |
 | --- | --- | --- |
-| `MissingInput` | Required key absent | Collect the required series/key |
-| `StaleInput` | Selected input exceeds class limit or has no usable configured limit | Refresh data and inspect class policy |
-| `FutureTimestamp` | Input later than judgment time | Correct timestamp/cutoff interpretation |
-| `UnknownAsset` | Weight references an asset outside universe | Use configured holdings; cash is implicit |
-| `DuplicateAsset` | Asset appears more than once | Consolidate the proposal |
-| `NegativeWeight` | Weight below zero | Correct the long-only allocation |
-| `WeightOver100` | Individual weight exceeds total | Correct the weight |
-| `TotalOver100` | Sum exceeds total | Correct total allocation |
-| `UnpricedAsset` | Positive holding has no selected price | Obtain its price or remove that holding |
-| `UnknownEvidence` | Cited ID absent from checker snapshot | Cite a real manifest input |
-| `StaleEvidence` | Cited input stale or future-dated | Cite suitable current evidence |
-| `MalformedCandidate` | Model output failed shape parsing | Inspect raw output and endpoint schema support |
-| `CandidateChanged` | Publish candidate differs from approved value | Publish exactly the approved object or validate anew |
-| `SnapshotChanged` | Publish snapshot differs from approved value | Use the approved snapshot or validate anew |
-| `ExpiredAtPublish` | Matching proposal fails recheck at publish time | Obtain fresh data and start a new validation |
-| `InvalidTransition` | Event out of order, or ignored after terminal state | Correct event sequence; inspect trace |
+| `UnknownAsset` | A weight names an asset outside the universe, including `CASH` | Use configured tickers; cash is the remainder |
+| `DuplicateAsset` | An asset appears more than once | Merge the weights |
+| `NegativeWeight` | Any `bps < 0` | Long-only: use 0 or omit |
+| `WeightOver100` | Any single `bps > total_bps` | Reduce the weight |
+| `TotalOver100` | Sum of `bps > total_bps` | Reduce the total |
 
-Multiple reasons can appear together. A missing SPY observation may simultaneously violate required-input, held-price, and evidence rules. Reason lists are ordered by the checker implementation and tests compare this ordering.
+## Freshness and evidence
 
-Technical failures such as a missing binary are `CheckerError` messages, not extra reason enum values. Terminal-state ignored events appear in trace reasons without changing the already published/rejected final state.
+| Code | Emitted when | Fix |
+| --- | --- | --- |
+| `MissingInput` | A required key has no input in the checker snapshot | Collect that series; a similar series does not substitute |
+| `UnpricedAsset` | An asset with positive weight has no `PRICE:<asset>` input | Collect its price or drop the holding |
+| `FutureTimestamp` | Any input has `observed_at > now` | Check lag rules and the judgment time |
+| `StaleInput` | An input that is **required, or not cited**, is past its class limit, or its class has no limit | Refresh data or review `freshness_days` |
+| `StaleEvidence` | An input that is **cited and not required** is past its class limit, or its class has no limit | Cite a fresher observation |
+| `UnknownEvidence` | A cited `input_id` matches no input | Cite an ID returned by a tool with `citable: true` |
 
-## Implementation
+A future-dated input gives only `FutureTimestamp`: natural-number subtraction makes its age 0, so it is never also stale. A required input that is cited and stale reports `StaleInput`, not `StaleEvidence`.
 
-- [`src/aipm/models.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/models.py)
-- [`src/aipm/report.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/report.py)
-- [`lean/Aipm/Types.lean`](https://github.com/sreeduggirala/fable-macro/blob/main/lean/Aipm/Types.lean)
+## Shape and workflow
+
+| Code | Emitted when | Fix |
+| --- | --- | --- |
+| `MalformedCandidate` | The controller could not parse a `Candidate` after two attempts and sent `fail(MalformedCandidate)` | Inspect `raw_output`; confirm the endpoint supports JSON-schema output |
+| `CandidateChanged` | The `publish` candidate differs from the approved one | Publish exactly what was approved |
+| `SnapshotChanged` | The `publish` snapshot differs from the approved one | Same |
+| `ExpiredAtPublish` | Matching candidate and snapshot fail the recheck at publish time; followed by the underlying reasons | Start a new run with fresh data |
+| `InvalidTransition` | An event arrives out of order; also recorded in the trace for events after a terminal state | Fix the event sequence |
+
+## Combinations
+
+- Missing SPY that is held and cited: `[MissingInput, UnpricedAsset, UnknownEvidence]`.
+- Unknown held asset (`TSLA`, `CASH`): `[UnknownAsset, UnpricedAsset]`.
+- One weight of 10,001 bps: `[WeightOver100, TotalOver100]`.
+- Published four days after approval: `[ExpiredAtPublish, StaleInput, StaleEvidence]`.
+
+## Not a reason
+
+A checker failure (missing binary, timeout, crash, bad output) raises `CheckerError`. The run is rejected with an empty `reasons` list and the message in `checker_error`. Reports show the plain-language text from `aipm.report.REASON_TEXT` next to each code.

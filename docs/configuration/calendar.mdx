@@ -1,0 +1,52 @@
+---
+title: "Calendar configuration"
+description: "config/calendar.yaml: hand-maintained FOMC meetings and macro release dates."
+---
+
+The Federal Reserve publishes its meeting schedule as an HTML page, BLS blocks automated fetching, and BEA has no machine-readable calendar API. The project therefore keeps these dates by hand in `config/calendar.yaml`. `aipm.ingest.calendar` reads the file on every fetch (no cache).
+
+## Structure
+
+<ResponseField name="fomc_meetings" type="list" required>
+  <Expandable title="item">
+    <ResponseField name="date" type="string (YYYY-MM-DD)">The meeting's decision day, when the statement (and for starred meetings the SEP) is released.</ResponseField>
+    <ResponseField name="detail" type="string">Human-readable description, for example `Dec 8-9 FOMC meeting (SEP + dot plot)`.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="macro_releases" type="list" required>
+  <Expandable title="item">
+    <ResponseField name="date" type="string (YYYY-MM-DD)">Scheduled release date.</ResponseField>
+    <ResponseField name="indicator" type="string">Becomes the event `title`: `Employment Situation (NFP)`, `CPI`, `JOLTS`, `GDP`, or `PCE`.</ResponseField>
+    <ResponseField name="detail" type="string">Which period the release covers.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Current contents
+
+| Section | Entries | Range |
+| --- | --- | --- |
+| `fomc_meetings` | 8 | 2026-01-28 to 2026-12-09 |
+| `macro_releases` | 24 (5 NFP, 5 CPI, 5 GDP, 5 PCE, 4 JOLTS) | 2026-08-07 to 2026-12-23 |
+
+```yaml config/calendar.yaml
+fomc_meetings:
+  - date: "2026-12-09"
+    detail: "Dec 8-9 FOMC meeting (SEP + dot plot)"
+macro_releases:
+  - date: "2026-12-23"
+    indicator: "PCE"
+    detail: "November 2026 Personal Income and Outlays (PCE price index)"
+```
+
+## How entries become snapshot rows
+
+1. `fomc_meetings()` and `macro_releases()` turn each entry into a row with category `fomc` or `macro_release` and an `event_id` hashed from category, date, and detail.
+2. `norm_calendar` keeps events from the as-of date through 60 days ahead, assigns key `CAL:<category>`, input ID `CAL:<12-hex hash>`, class `reference`, and `observed_at` equal to the snapshot cutoff.
+3. The news server's `get_calendar(days_ahead)` returns them.
+
+<Warning>
+Nothing validates these dates against the agencies. Re-check entries near any date you rely on, extend the file before the last entry passes, and add the next year's FOMC schedule once the Fed publishes it. A snapshot built after 2026-12-23 will have no macro-release events.
+</Warning>
+
+See the [calendar ingest module](/data/sources/calendar) for earnings and Treasury auction events.

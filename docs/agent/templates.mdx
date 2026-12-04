@@ -1,0 +1,43 @@
+---
+title: "Report templates"
+description: "The four Jinja templates in src/aipm/templates and the filters they use."
+---
+
+`aipm.report` loads templates from `src/aipm/templates/` with a Jinja `FileSystemLoader`, `trim_blocks`, `lstrip_blocks`, and `keep_trailing_newline`.
+
+| File | Rendered by | Autoescape | Output |
+| --- | --- | --- | --- |
+| `report.html` | `render_html(ctx)` | On | `<as_of>/<run_id>.html` |
+| `report.md.j2` | `render_md(ctx)` | Off (uses `md` / `mdblock` filters) | `<as_of>/<run_id>.md` |
+| `index.html` | `write_index()` | On | `index.html` |
+| `_style.html` | Included by both HTML templates | n/a | Inline `<style>` block |
+
+## Filters
+
+| Filter | Effect |
+| --- | --- |
+| `md` | Escape `&`, `<`, `>`, the pipe character, and line breaks for a Markdown table cell |
+| `mdblock` | Escape `&`, `<`, `>` for a Markdown paragraph |
+| `bps` | Integer with thousands separators: `2,500` |
+| `pct` | Two decimals and `%`: `25.00%` |
+| `ms` | Milliseconds with separators: `1,234 ms` |
+
+## `report.html`
+
+Sections in order: back link to `../index.html`; synthetic-data banner; header with status badge, model, sources, checker mode, judgment time, snapshot ID, run ID; then either the rejection panel with collapsed candidate or raw output, or (when published) the baseline warning if applicable, market landscape, allocation table, inline SVG chart (`ctx.chart` geometry, CASH bar in a distinct color), and evidence table; then the workflow trace, data coverage notes, latency and token footer, and run notes.
+
+## `report.md.j2`
+
+The same structure in Markdown. Rejected candidates and raw output sit inside `<details>` blocks. Raw output is placed in a `text` fence with any triple backticks replaced by `'''`. Evidence links percent-encode `)` and spaces.
+
+## `index.html`
+
+A table of rendered runs: date, state badge (with "(synthetic)" when flagged), asset count, cash %, reason codes, and a link to the report. With no rows it prints the command to render them.
+
+## `_style.html`
+
+CSS custom properties for light and dark color schemes (`prefers-color-scheme`), badge colors per `kind` (`ok`, `bad`, `warn`, `neutral`), table, panel, and chart styles. No external assets are loaded, so reports open offline.
+
+## Editing templates
+
+Run `tests/test_report.py` after any change. It checks that published reports have every section, rejected reports never show approved weights, model text is escaped in both formats, malformed output stays unpublished, baseline invalid publications are flagged, and the index orders newest first.

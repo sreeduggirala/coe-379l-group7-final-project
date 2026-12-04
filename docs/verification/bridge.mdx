@@ -1,31 +1,56 @@
 ---
-title: "Checker bridge and oracle"
-description: "The JSON subprocess protocol and fail-closed application behavior."
+title: "Checker bridge"
+description: "aipm.checker and lean/Main.lean: the JSON subprocess protocol and fail-closed behavior."
 ---
 
-`aipm.checker.run_checker(request, timeout=30)` serializes a `CheckerRequest` with aliases, starts the binary, writes JSON on stdin, and validates stdout as `CheckerResponse`. The measured latency includes subprocess startup.
+The Python controller and Lean exchange one JSON document each way over a subprocess. No shared memory, FFI, or network.
 
-```bash
-lean/.lake/build/bin/aipm-check < tests/fixtures/checker_request_valid.json
+```mermaid
+sequenceDiagram
+    participant C as controller
+    participant B as aipm.checker
+    participant L as aipm-check (Lean)
+    C->>B: normal_path_request(cfg, manifest, candidate, validate_at, publish_at)
+    B->>L: CheckerRequest JSON on stdin (by_alias)
+    L->>L: Json.parse, fromJson? Request, run config events
+    alt request parses
+        L-->>B: CheckerResponse JSON on stdout, exit 0
+        B-->>C: CheckerResult(response, latency_ms)
+    else request does not parse
+        L-->>B: "aipm-check: invalid request" on stderr, exit 2
+        B-->>C: raise CheckerError
+    end
 ```
 
-This fixture contains synthetic data. To construct another request, use `normal_path_request()`; see the [contract reference](/reference/contracts). The executable exits with code 2 for an unparseable request. A well-formed rejection is still a normal response, not an execution error.
+## `lean/Main.lean`
 
-## Failure contract
+Reads stdin to EOF, parses `{config, events}`, runs the state machine, prints `{final_state, reasons, trace}` compactly, and exits 0. A rejection is a normal response, not an error. Exit code 2 means the request itself is unparseable, which is an integration bug.
 
-`CheckerError` covers a missing binary, process launch errors, timeout, nonzero exit, and schema-invalid or non-JSON stdout. Checked controller mode records rejection and does not substitute the oracle's approval. `checker_error` carries the technical failure when there is no Lean verdict.
+## `aipm.checker`
 
-The binary defaults to `lean/.lake/build/bin/aipm-check`; `AIPM_CHECKER_BIN` overrides it. Keep the binary built from the same source/config contract version as the Python code.
+| Name | Behavior |
+| --- | --- |
+| `DEFAULT_BIN` | `lean/.lake/build/bin/aipm-check` |
+| `checker_bin()` | `AIPM_CHECKER_BIN` if set, else `DEFAULT_BIN` |
+| `run_checker(request, timeout=30.0)` | Runs the binary; validates stdout as `CheckerResponse`; returns `CheckerResult(response, latency_ms)`. Latency includes process startup |
+| `checker_snapshot(cfg, manifest, candidate)` | `CheckerSnapshot.from_manifest(manifest, cfg.required_keys, candidate)` |
+| `normal_path_request(cfg, manifest, candidate, validate_at, publish_at)` | Four events; the same candidate and snapshot in `analyzed` and `publish` |
+| `malformed_request(cfg, manifest, reason=MalformedCandidate)` | `collected` (required inputs only), then `fail(reason)` |
 
-## Python oracle
+### `CheckerError`
 
-`aipm.oracle` independently mirrors allocation checks, freshness checks, and event transitions. It evaluates the same request for both checked and baseline runs. The evaluation harness uses it to count invalid publications and compare reasons. It is not a runtime escape hatch when Lean is unavailable.
+Raised for a missing binary (with a `cd lean && lake build` hint), launch `OSError`, timeout, nonzero exit (stderr included), or stdout that is not a valid `CheckerResponse`. In checked mode the controller records `final_state: rejected`, empty `reasons`, and the message in `checker_error`. It never falls back to the oracle.
 
-Differential tests and injected cases compare the implementations. Agreement provides useful implementation evidence, while the machine-checked proof applies to the Lean semantics. Shared specification mistakes remain possible even when two implementations agree.
+## Try it
 
-## Implementation
+```bash
+lean/.lake/build/bin/aipm-check < tests/fixtures/checker_request_valid.json      # published
+lean/.lake/build/bin/aipm-check < tests/fixtures/checker_request_tampered.json   # rejected [CandidateChanged]
+echo '{}' | lean/.lake/build/bin/aipm-check; echo "exit $?"                        # exit 2
+```
 
-- [`src/aipm/checker.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/checker.py)
-- [`src/aipm/oracle.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/oracle.py)
-- [`lean/Main.lean`](https://github.com/sreeduggirala/fable-macro/blob/main/lean/Main.lean)
-- [`tests/test_differential.py`](https://github.com/sreeduggirala/fable-macro/blob/main/tests/test_differential.py)
+The fixtures are synthetic. `tests/fixtures/build_fixtures.py` regenerates them, and `tests/fixtures/expected.json` holds the expected responses.
+
+## Keeping both sides in sync
+
+Rebuild the binary after any Lean change and regenerate `schemas/` after any model change (`uv run python -m aipm.models`). `tests/test_contracts.py` fails when committed schemas drift from the models. See [contracts](/reference/contracts) and the [oracle](/verification/oracle).

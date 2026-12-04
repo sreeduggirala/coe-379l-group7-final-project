@@ -1,0 +1,41 @@
+---
+title: "market_prices"
+description: "Daily OHLCV bars from yfinance for the 63-asset universe and 44 context tickers."
+---
+
+`src/aipm/ingest/market_prices.py` fetches daily bars with `yfinance.Ticker(t).history(period=..., auto_adjust=False)`. No key is needed.
+
+| | |
+| --- | --- |
+| Server | `prices` |
+| Snapshot file | `prices.csv` |
+| Key / input ID | `PRICE:<ticker>` / `PRICE:<ticker>@<YYYY-MM-DD>` |
+| Class | `daily` |
+| `observed_at` | Bar date at 16:00 America/New_York |
+| Source URL | `https://finance.yahoo.com/quote/<ticker>/history` |
+
+## Configuration
+
+`config/sources.yaml` `market_prices.tickers` lists context tickers (indices `^GSPC`, `^IXIC`, `^DJI`, `^RUT`, `^VIX`, `^TNX`; futures such as `CL=F`, `GC=F`, `ZC=F`; FX such as `EURUSD=X`; `DX-Y.NYB`; `BTC-USD`, `ETH-USD`; sector SPDRs; mega-caps). `all_tickers()` appends every portfolio asset and deduplicates: 87 tickers today.
+
+## Functions
+
+| Function | Behavior |
+| --- | --- |
+| `fetch_ticker(ticker, period="60d")` | One ticker's bars: `ticker, source="yfinance", price_date, open, high, low, close, adj_close, volume`. Empty frame when yfinance returns nothing |
+| `all_tickers()` | Context tickers plus `load_portfolio_config().universe`, order-preserving dedupe |
+| `fetch_all_configured(period="1y")` | All tickers; the snapshot builder passes `period="2y"` |
+
+## Failure behavior
+
+Each ticker is fetched independently. An empty result prints `WARNING: no data for <t>`; any exception prints `WARNING: failed to fetch <t>` and continues. No `with_retries` wrapper. If every ticker fails, the module returns an empty frame and the snapshot will lack `PRICE:SPY`, which rejects every run with `MissingInput`.
+
+## In the snapshot and tools
+
+- Retention: the last 260 rows per ticker.
+- Features: `ret_1d`, `ret_5d`, `ret_20d`, `vol_20d`, `drawdown_252d`, `zscore_60d` from `close`.
+- Tools: [`list_assets`, `get_prices`, `get_features`, `get_market_context`](/mcp/prices).
+
+<Note>
+`adj_close` is stored, but features use `close`. Returns are therefore price returns, not total returns.
+</Note>

@@ -1,0 +1,69 @@
+---
+title: "Source configuration"
+description: "config/sources.yaml: every top-level block and the module that reads it."
+---
+
+`config/sources.yaml` tells each ingest module what to fetch. `aipm.config.load_sources()` parses it once per process. The MCP servers also read it for human-readable series labels and Kalshi market names. Several blocks carry inline comments recording when an endpoint was verified live.
+
+## Blocks
+
+| Block | Read by | Contents |
+| --- | --- | --- |
+| `fred` | `ingest/fred.py`, `mcp_servers/macro.py` | `series`: 31 FRED IDs with labels (yields, spreads, fed funds, SOFR, balance sheet, ON RRP, CPI, PCE, labor, M2, credit spreads, dollar, VIX, GDP, GDPNow, sticky and median CPI, activity, sentiment, mortgage rate, S&P 500) |
+| `treasury_fiscal` | Not read | `endpoints`: documents the two FiscalData paths; `treasury_fiscal.py` hard-codes them |
+| `bls` | `ingest/bls.py`, `mcp_servers/macro.py` | `series`: 5 BLS IDs (CPI-U, core CPI-U, nonfarm employment, unemployment rate, JOLTS openings) |
+| `eia` | `ingest/eia.py`, `snapshot.py`, `mcp_servers/macro.py` | `series`: 8 IDs, each with `route`, `label`, and optional `frequency` (default weekly; the rig count is monthly) |
+| `cftc` | `ingest/cftc.py`, `snapshot.py` | `reports`: Socrata resource IDs for `legacy_futures_only`, `disaggregated_futures_only`, `tff_futures_and_options`; `markets`: 18 market-name prefixes |
+| `market_prices` | `ingest/market_prices.py` | `tickers`: 44 yfinance context tickers (indices, VIX, futures, FX, BTC/ETH, sector SPDRs, mega-caps) |
+| `market_movers` | `ingest/market_movers.py` | `top_n`: gainers and losers per side (5) |
+| `gpr` | `ingest/gpr.py`, `snapshot.py` | `url`: the GPR Excel export |
+| `federal_register` | `ingest/federal_register.py` | `agencies`: 7 agency slugs; `terms`: 5 search terms |
+| `congress` | `ingest/congress.py` | `policy_areas`: 4 allowed policy areas; `max_bills_checked_per_run`: 50 |
+| `ofac_sanctions` | `ingest/ofac_sanctions.py`, `snapshot.py` | `url`: the SDN delta CSV |
+| `kalshi` | `ingest/kalshi.py`, `mcp_servers/prices.py` | `lookback_days`: 30; `markets`: market ticker to `series_ticker`, `label`, `category` |
+| `crypto` | `ingest/crypto.py`, `snapshot.py` | `coingecko_ids`: bitcoin, ethereum; `farside`: `btc_url`, `eth_url` |
+| `databento` | `ingest/databento_futures.py` | `dataset`: `GLBX.MDP3`; `schema`: `ohlcv-1d`; `symbols`: 9 continuous front-month contracts |
+| `ofr_dealer` | `ingest/dealer_positioning.py`, `mcp_servers/macro.py` | `series`: 5 OFR mnemonics (3 repo series, 2 primary-dealer fails series) |
+| `fed_scrapes` | `ingest/fed_scrapes.py`, `snapshot.py` | `nyfed_acm_term_premium.url`: the ACM workbook |
+| `rss_wires` | `ingest/rss_wires.py` | `feeds`: 7 feeds; names starting `fed_` map to `NEWS:FED` |
+
+<Note>
+`market_prices.tickers` lists context only. `all_tickers()` appends every portfolio asset from `config/portfolio.yaml`, deduplicated, so the investable universe is defined in one place.
+</Note>
+
+## RSS feeds
+
+| Feed name | Key | Notes |
+| --- | --- | --- |
+| `wsj_markets` | `NEWS:wsj_markets` | `feeds.content.dowjones.io`; the older `feeds.a.dj.com` URL serves frozen content |
+| `cnbc_top` | `NEWS:cnbc_top` | |
+| `marketwatch_top` | `NEWS:marketwatch_top` | |
+| `ft_alphaville` | `NEWS:ft_alphaville` | |
+| `fed_press_all` | `NEWS:FED` | Federal Reserve Board feed |
+| `fed_press_monetary` | `NEWS:FED` | |
+| `fed_speeches` | `NEWS:FED` | |
+
+The `NEWS:FED` required key is satisfied by any item from a feed whose name begins with `fed_` (`aipm.snapshot.news_key`).
+
+## Kalshi markets
+
+Markets are human-curated and nothing detects settlement. Prune or roll an entry once its event resolves.
+
+```yaml config/sources.yaml
+kalshi:
+  lookback_days: 30
+  markets:
+    "KXFEDDECISION-26DEC-C25":
+      series_ticker: "KXFEDDECISION"
+      label: "Fed Dec 2026 meeting: cut 25bps"
+      category: rates
+```
+
+## Editing safely
+
+- Federal Register agency slugs must come from `/api/v1/agencies.json`, not a guess.
+- CFTC `markets` entries are prefixes of `market_and_exchange_names` (for example `UST 10Y NOTE`, `USD INDEX`).
+- EIA series need the v2 `route`; the legacy `/v2/seriesid/` shortcut returns 404.
+- Adding a FRED series that becomes a new required key also needs a `portfolio.yaml` change.
+
+See the [source catalog](/data/sources) for each module's behavior.

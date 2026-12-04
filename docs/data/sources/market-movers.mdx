@@ -1,0 +1,36 @@
+---
+title: "market_movers"
+description: "Same-day top gainers and losers from Yahoo's predefined screeners."
+---
+
+`src/aipm/ingest/market_movers.py` calls `yfinance.screen("day_gainers")` and `yfinance.screen("day_losers")`. These are Yahoo's server-side screens (US, market cap at least $2B, price at least $5, move above 3%). No key is needed.
+
+| | |
+| --- | --- |
+| Server | `prices` |
+| Snapshot file | `movers.csv` |
+| Key / input ID | `MOVER:<direction>:<rank>` / `MOVER:<direction>:<rank>@<date>` |
+| Class | `daily` |
+| `observed_at` | Fetch date at 16:00 America/New_York |
+| Direction values | `gainer`, `loser` |
+
+## Configuration
+
+`market_movers.top_n` (default 5) sets how many quotes per side.
+
+## Functions
+
+| Function | Behavior |
+| --- | --- |
+| `fetch_movers(top_n=5)` | Rows `obs_date, direction, rank, ticker, name, pct_change, price, volume, source="yfinance_screener"`; `obs_date` is today |
+| `fetch_all_configured()` | Reads `top_n`; any exception prints a warning and returns an empty frame |
+
+## Point-in-time behavior
+
+Movers are dated **today**. In an as-of snapshot for an earlier date they fall after the cutoff and are dropped, which is why none of the committed snapshots has a `movers.csv`. `get_movers` then returns an empty list with a note.
+
+<Warning>
+`norm_movers` builds each row's `source_url` by testing `direction == "gainers"`, but the module emits `"gainer"`. Every mover therefore links to Yahoo's losers page. The data itself is unaffected.
+</Warning>
+
+Tool: [`get_movers`](/mcp/prices).

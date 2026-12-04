@@ -1,0 +1,41 @@
+---
+title: "kalshi"
+description: "Daily prediction-market candles for hand-curated macro events, on a 0 to 100 scale."
+---
+
+`src/aipm/ingest/kalshi.py` reads public market-data candlesticks from Kalshi's trade API v2. Market-data endpoints need no authentication, and the module performs no trading.
+
+| | |
+| --- | --- |
+| Server | `prices` |
+| Snapshot file | `prices.csv` (shared with `market_prices`) |
+| Key / input ID | `PRICE:KALSHI:<market_ticker>` / `<key>@<date>` |
+| Class | `daily` |
+| `observed_at` | Candle date at 16:00 America/New_York |
+| Base URL | `https://api.elections.kalshi.com/trade-api/v2` |
+
+## Configuration
+
+```yaml config/sources.yaml
+kalshi:
+  lookback_days: 30
+  markets:
+    "KXFEDDECISION-26DEC-C25": {series_ticker: "KXFEDDECISION", label: "Fed Dec 2026 meeting: cut 25bps", category: rates}
+    "KXRECSSNBER-26": {series_ticker: "KXRECSSNBER", label: "US recession declared in 2026 (NBER)", category: macro}
+```
+
+## Functions
+
+| Function | Behavior |
+| --- | --- |
+| `fetch_market_candles(series_ticker, market_ticker, lookback_days=30)` | `GET /series/<s>/markets/<m>/candlesticks?period_interval=1440`; one row per daily candle |
+| `_ohlc_field(candle, field)` | Traded price `*_dollars × 100`; falls back to the yes bid/ask midpoint, then bid, then ask |
+| `fetch_all_configured()` | Every configured market; `HTTPError` per market prints a warning |
+
+Candles with no trade and no quote are skipped. `volume` comes from `volume_fp`. `adj_close` is null.
+
+## Caveats
+
+- The documented `external-api.kalshi.com` host returned 403 from the development environment. `api.elections.kalshi.com` serves the same API. Swap `KALSHI_BASE` back if the older host is retired.
+- Nothing detects settlement. Replace `KXFEDDECISION-*` entries as meetings pass.
+- Kalshi tickers get price features like any other ticker, but `get_market_context` excludes them. Tool: [`get_prediction_markets`](/mcp/prices).

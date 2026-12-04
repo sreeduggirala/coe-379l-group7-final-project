@@ -1,114 +1,57 @@
 ---
-title: "Data-source catalog"
-description: "All 18 ingestion modules, output routes, credentials, and known limitations."
+title: "Source catalog"
+description: "All 18 ingest modules: upstream, credentials, snapshot file, keys, and MCP server."
 ---
 
-The table describes the configured integration surface, not a guarantee that every provider succeeded for a given snapshot. Consult that snapshot's `coverage_notes` and files.
+The catalog describes the configured integration surface. Whether a provider succeeded for a given date is recorded in that snapshot's `coverage_notes`.
 
-| Module | Upstream / data | Snapshot file | MCP |
-| --- | --- | --- | --- |
-| `market_prices` | yfinance ETF, stock, index, FX, futures and spot context bars | `prices.csv` | prices |
-| `market_movers` | Yahoo Finance top gainers and losers | `movers.csv` | prices |
-| `crypto` | CoinGecko spot history, DefiLlama stablecoins, Farside ETF flows | `crypto.csv` | prices |
-| `kalshi` | Curated prediction-market daily candles | `prices.csv` | prices |
-| `databento_futures` | Configured CME futures daily bars | `prices.csv` | prices |
-| `rss_wires` | Configured news and Federal Reserve RSS feeds | `news.jsonl` | news |
-| `federal_register` | Agency documents filtered by configured topics | `news.jsonl` | news |
-| `congress` | Recent bill details/actions filtered by policy areas | `news.jsonl` | news |
-| `ofac_sanctions` | SDN delta additions | `sanctions.jsonl` | news |
-| `calendar` | FOMC, release dates, Treasury auctions, estimated earnings | `calendar.jsonl` | news |
-| `fred` | FRED/ALFRED rates and macro series | `macro.csv` | macro |
-| `bls` | BLS labor and inflation series | `macro.csv` | macro |
-| `eia` | EIA energy series | `macro.csv` | macro |
-| `treasury_fiscal` | Treasury auction results and public debt | `macro.csv` | macro |
-| `cftc` | COT positioning reports from Socrata | `positioning.csv` | macro |
-| `fed_scrapes` | NY Fed ACM term-premium workbook | `macro.csv` | macro |
-| `dealer_positioning` | OFR repo and dealer series | `macro.csv` | macro |
-| `gpr` | Geopolitical Risk index workbook | `macro.csv` | macro |
+| Module | Upstream | Key needed | File | Keys produced | Server |
+| --- | --- | --- | --- | --- | --- |
+| [`market_prices`](/data/sources/market-prices) | yfinance daily bars | No | `prices.csv` | `PRICE:<ticker>` | prices |
+| [`market_movers`](/data/sources/market-movers) | yfinance screener | No | `movers.csv` | `MOVER:<dir>:<rank>` | prices |
+| [`crypto`](/data/sources/crypto) | CoinGecko, DefiLlama, Farside | No | `crypto.csv` | `CRYPTO:<metric>:<entity>` | prices |
+| [`kalshi`](/data/sources/kalshi) | Kalshi trade API v2 | No | `prices.csv` | `PRICE:KALSHI:<market>` | prices |
+| [`databento_futures`](/data/sources/databento-futures) | Databento GLBX.MDP3 | `DATABENTO_API_KEY` (paid, skips if unset) | `prices.csv` | `PRICE:DATABENTO:<symbol>` | prices |
+| [`rss_wires`](/data/sources/rss-wires) | RSS feeds incl. Federal Reserve | No | `news.jsonl` | `NEWS:FED`, `NEWS:<feed>` | news |
+| [`federal_register`](/data/sources/federal-register) | federalregister.gov API | No | `news.jsonl` | `NEWS:federal_register` | news |
+| [`congress`](/data/sources/congress) | api.congress.gov | `CONGRESS_API_KEY` (skips if unset) | `news.jsonl` | `NEWS:congress_gov` | news |
+| [`ofac_sanctions`](/data/sources/ofac-sanctions) | OFAC SDN delta CSV | No | `sanctions.jsonl` | `OFAC:OFAC_SDN` | news |
+| [`calendar`](/data/sources/calendar) | `calendar.yaml`, yfinance, FiscalData | No | `calendar.jsonl` | `CAL:<category>` | news |
+| [`fred`](/data/sources/fred) | FRED and ALFRED | `FRED_API_KEY` (fails if unset) | `macro.csv` | `FRED:<id>` | macro |
+| [`bls`](/data/sources/bls) | BLS public API v2 | `BLS_API_KEY` optional | `macro.csv` | `BLS:<id>` | macro |
+| [`eia`](/data/sources/eia) | EIA API v2 | `EIA_API_KEY` (fails if unset) | `macro.csv` | `EIA:<id>` | macro |
+| [`treasury_fiscal`](/data/sources/treasury-fiscal) | Treasury FiscalData | No | `macro.csv` | `TREASURY:AUCTION:*`, `TREASURY:DEBT_OUTSTANDING` | macro |
+| [`cftc`](/data/sources/cftc) | CFTC Socrata COT | No | `positioning.csv` | `CFTC:<report>:<code>` | macro |
+| [`fed_scrapes`](/data/sources/fed-scrapes) | NY Fed ACM workbook | No | `macro.csv` | `NYFED:ACM:term_premium:<NN>Y` | macro |
+| [`dealer_positioning`](/data/sources/dealer-positioning) | OFR Short-Term Funding Monitor | No | `macro.csv` | `OFR:<mnemonic>` | macro |
+| [`gpr`](/data/sources/gpr) | Caldara and Iacoviello GPR workbook | No | `macro.csv` | `GPR:INDEX`, `GPR:THREAT`, `GPR:ACT` | macro |
 
-## Market and alternative context
+`congress` rows carry feed name `congress_gov`, so their key is `NEWS:congress_gov`. The news server's `get_regulatory` selects them by module (`source: "congress"`).
 
-### market_prices
+## By domain
 
-`all_tickers()` assembles configured groups; `fetch_ticker()` normalizes bars. Source tickers include both allowed holdings and noninvestable market context. The snapshot retains up to 260 rows per ticker and dates regular bars at 16:00 New York. Features currently use `close`, even when `adj_close` is retained. This is not a corporate-action-adjusted performance backtest.
+<CardGroup cols={3}>
+  <Card title="Prices and alternatives" icon="chart-line">
+    [market_prices](/data/sources/market-prices), [market_movers](/data/sources/market-movers), [crypto](/data/sources/crypto), [kalshi](/data/sources/kalshi), [databento_futures](/data/sources/databento-futures)
+  </Card>
+  <Card title="News, policy, events" icon="newspaper">
+    [rss_wires](/data/sources/rss-wires), [federal_register](/data/sources/federal-register), [congress](/data/sources/congress), [ofac_sanctions](/data/sources/ofac-sanctions), [calendar](/data/sources/calendar)
+  </Card>
+  <Card title="Macro, liquidity, positioning" icon="building-columns">
+    [fred](/data/sources/fred), [bls](/data/sources/bls), [eia](/data/sources/eia), [treasury_fiscal](/data/sources/treasury-fiscal), [cftc](/data/sources/cftc), [fed_scrapes](/data/sources/fed-scrapes), [dealer_positioning](/data/sources/dealer-positioning), [gpr](/data/sources/gpr)
+  </Card>
+</CardGroup>
 
-### market_movers
+## Known fragility
 
-`fetch_movers()` takes the configured number of current gainers/losers. It is a live view, not a historical winners archive. As-of filtering cannot reconstruct a past day's movers from today's response.
+Carried over from `docs/data_sources.md` and module docstrings:
 
-### crypto
+- **Farside** has no API. The scraper parses an HTML table and returns nothing if the page is restyled.
+- **NY Fed ACM** and **GPR** are spreadsheets at fixed URLs with no versioned API.
+- **WSJ RSS**: the obvious `feeds.a.dj.com` URL serves frozen January 2025 content; config uses `feeds.content.dowjones.io`.
+- **Kalshi** markets are hand-curated and never auto-pruned. The module uses `api.elections.kalshi.com` because the documented `external-api.kalshi.com` host returned 403 from the development environment.
+- **Federal Register** agency slugs are not guessable; they come from `/api/v1/agencies.json`.
+- **OFAC** delta rows carry no per-row date; `action_date` is the collector's observation date.
+- **Databento** and **Congress** were never verified end to end with a real key.
 
-The module combines spot prices, stablecoin supply, and ETF flows. These are context; direct coin symbols are not made investable by the integration. The Farside adapter parses HTML tables and may return empty data when the site changes. Daily observations are marked complete at the next UTC midnight.
-
-### kalshi
-
-Configured market tickers are human-curated. The adapter reads candles; no trading or authentication-based account integration is involved. Market prices are represented on a 0–100 scale. Resolved markets need manual removal or replacement. The implementation's API host and parsing fallback are compatibility choices, not a promise of future availability.
-
-### databento_futures
-
-Requires `DATABENTO_API_KEY` and a paid data entitlement. Missing credentials skip the provider. Bars share `prices.csv` but use a 17:00 New York timestamp convention. Futures context does not expand the allowed allocation universe.
-
-## News, policy, and events
-
-### rss_wires
-
-`feedparser` extracts titles, links, publication times, and summaries. Fed feed names map to the common `NEWS:FED` key. Feeds supply recent entries, so historical wire coverage is limited. Entries without a publication time are excluded by normalization; summaries are cleaned and bounded.
-
-### federal_register
-
-The fetcher combines configured agencies and terms and supports an upper publication-date bound. Agency slugs must match the upstream API, not guessed names. Documents are context, not legal interpretations.
-
-### congress
-
-The fetcher reads recent bills and detail records, then filters policy areas. It skips without `CONGRESS_API_KEY`. Current update times and recent-list coverage limit historical reconstruction.
-
-### ofac_sanctions
-
-The SDN delta feed has no reliable per-row publication date. `action_date` is the date observed by the collector; normalized rows use cutoff time and `reference` freshness. This is contextual sanctions news, not a complete compliance-screening service.
-
-### calendar
-
-Combines manually configured FOMC/macro-release dates, upcoming Treasury auctions, and yfinance earnings estimates. Snapshot normalization retains events from the as-of date through 60 days ahead. Future event dates are expected; freshness refers to the reference observation, not whether the event has occurred. Current estimates must not be presented as archived historical knowledge.
-
-## Macro, liquidity, and positioning
-
-### fred
-
-Requires `FRED_API_KEY`. Vintage-aware collection uses ALFRED initial-release observations and records release dates separately from economic reference periods. Daily fallback observations use the next calendar day; non-daily observations lacking a usable release date are dropped. FRED identities are `FRED:<series>`, which matter because several are mandatory policy keys.
-
-### bls
-
-Uses configured BLS series; an API key is optional. Results are period values, with estimated publication lags assigned by normalization. BLS values do not satisfy required keys whose identity begins `FRED:`.
-
-### eia
-
-Requires `EIA_API_KEY`. Each series configuration selects route/facets and fields. Weekly observations receive the configured seven-day lag convention. A successful fetch of current data is not a vintage archive.
-
-### treasury_fiscal
-
-Fetches auction metrics and Debt to the Penny history. Auction metrics share a structured series prefix; irregular auction series are excluded from generic macro change features. Debt observations use a next-business-day release convention.
-
-### cftc
-
-Fetches configured report types and markets from public Socrata datasets. Normalization pivots selected long/short categories and open interest into one row per report/market/date. Tuesday positions receive a conservative Friday 18:00 New York observation time in the implementation. MCP derives net positions and week-over-week changes from retained rows.
-
-### fed_scrapes
-
-Downloads the NY Fed ACM spreadsheet and retains 2-, 5-, and 10-year term premiums. Workbook layout and URL stability are operational dependencies. The next-business-day publication lag is an assumption documented in code.
-
-### dealer_positioning
-
-Reads configured OFR mnemonics for repo/liquidity/dealer information. Repo series use a next-business-day convention; primary-dealer weekly statistics use a nine-day lag. Confirm configured units before interpreting values.
-
-### gpr
-
-Reads the monthly headline Geopolitical Risk index, threats, and acts series. It does not ingest every country subindex. A 15-day-after-month-end lag is assigned; frequent runs may legitimately show unchanged monthly values.
-
-See [timestamp rules](/data/timestamps), [configuration](/configuration/environment), and the retained historical source notes in `docs/data_sources.md`.
-
-## Implementation
-
-- [`src/aipm/ingest/__init__.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/ingest/__init__.py)
-- [`config/sources.yaml`](https://github.com/sreeduggirala/fable-macro/blob/main/config/sources.yaml)
-- [`config/calendar.yaml`](https://github.com/sreeduggirala/fable-macro/blob/main/config/calendar.yaml)
-- [`docs/data_sources.md`](https://github.com/sreeduggirala/fable-macro/blob/main/docs/data_sources.md)
+See [timestamps](/data/timestamps) for how each family is dated and [source configuration](/configuration/sources) for the YAML.

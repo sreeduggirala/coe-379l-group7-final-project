@@ -1,0 +1,45 @@
+---
+title: "JSON schemas"
+description: "The six generated schemas in schemas/, their source models, and how they stay in sync."
+---
+
+`uv run python -m aipm.models` calls `write_schemas()`, which writes `model_json_schema(by_alias=True)` for each model in `_SCHEMA_MODELS` to `schemas/<name>.schema.json` (sorted keys, two-space indent). `tests/test_contracts.py::test_committed_schemas_match_models` fails when a committed file drifts.
+
+| File | Model | Required fields | Nested definitions |
+| --- | --- | --- | --- |
+| `candidate.schema.json` | `Candidate` | `as_of`, `weights`, `rationale`, `evidence` | `Weight`, `Evidence` |
+| `snapshot_manifest.schema.json` | `SnapshotManifest` | `snapshot_id`, `as_of`, `created_at`, `mode`, `inputs` | `ManifestInput` |
+| `checker_request.schema.json` | `CheckerRequest` | `config`, `events` | `CheckerConfig`, `FreshnessLimit`, `CheckerSnapshot`, `CheckerInput`, `Candidate`, the five event types and their bodies, `Reason` |
+| `checker_response.schema.json` | `CheckerResponse` | `final_state`, `reasons`, `trace` | `TraceStep`, `Reason` |
+| `portfolio_config.schema.json` | `PortfolioConfig` | `groups`, `freshness_days`, `required_keys` | `AssetGroup` |
+| `run_result.schema.json` | `RunResult` | All 24 fields | `Candidate`, `CheckerResponse`, `ToolCallRecord`, `StageLatency`, `TraceStep`, `Reason` |
+
+All models set `extra="forbid"`, so every object schema has `additionalProperties: false`. `total_bps` in `PortfolioConfig` has a default and is not required.
+
+## Who uses which schema
+
+| Schema | Consumer |
+| --- | --- |
+| `candidate` | Sent to the model as the strict `response_format` (via `aipm.llm.response_format_for`) |
+| `snapshot_manifest` | Written by `aipm.snapshot`, read by the MCP store, controller, and reports |
+| `checker_request`, `checker_response` | The [Lean bridge](/verification/bridge) wire format |
+| `portfolio_config` | Validates `config/portfolio.yaml` |
+| `run_result` | Every file under `runs/` |
+
+## Validating a file
+
+```python
+from aipm.models import RunResult
+RunResult.model_validate_json(open("runs/2026-11-20/RUN_ID.json").read())
+```
+
+External tools can use the JSON files directly with any JSON Schema validator.
+
+## Changing a contract
+
+1. Edit the model in `src/aipm/models.py`.
+2. If it crosses the Lean boundary, mirror it in `lean/Aipm/Types.lean` and the oracle.
+3. Run `uv run python -m aipm.models` and commit the regenerated schemas.
+4. Regenerate fixtures and eval cases if their shape changed.
+
+Because extra fields are rejected, adding a required field breaks older run records. See [contracts](/reference/contracts).

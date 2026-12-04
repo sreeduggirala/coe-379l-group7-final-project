@@ -18,6 +18,8 @@ All Python contracts inherit strict extra-field rejection. Six JSON schemas are 
 uv run python -m aipm.models
 ```
 
+See [JSON schemas](/reference/schemas) for required fields and consumers, and [Lean types](/verification/types) for the Lean mirror.
+
 ## Candidate
 
 ```json
@@ -47,7 +49,12 @@ The smaller checker input retains only ID, key, class, integer Unix observation 
 | `publish` | `candidate`, `snapshot`, `now` |
 | `fail` | `reason` |
 
-The Python `validate_` field serializes as `validate`. Preserve aliases when constructing request JSON. Lean derives event JSON instances matching this externally tagged format.
+The Python `validate_` field serializes as `validate`. Preserve aliases when constructing request JSON. Lean derives event JSON instances matching this externally tagged format:
+
+```json
+{"validate": {"now": 1795000000}}
+{"fail": {"reason": "MalformedCandidate"}}
+```
 
 ## Response
 

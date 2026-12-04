@@ -1,0 +1,37 @@
+---
+title: "ofac_sanctions"
+description: "New SDN additions from OFAC's delta feed, as reference-class context."
+---
+
+`src/aipm/ingest/ofac_sanctions.py` downloads OFAC's delta file of new Specially Designated Nationals (`sdn_new.csv`). It needs no key but requires a browser User-Agent.
+
+| | |
+| --- | --- |
+| Server | `news` |
+| Snapshot file | `sanctions.jsonl` |
+| Key / input ID | `OFAC:OFAC_SDN` / `OFAC:<entity_id>@<action_date>` |
+| Class | `reference` |
+| `observed_at` | The snapshot cutoff |
+| Source URL | `ofac_sanctions.url` from `sources.yaml` |
+
+## Behavior
+
+`fetch_sdn_additions()` parses the classic 12-column, headerless SDN CSV (`ent_num, sdn_name, sdn_type, program, title, call_sign, vess_type, tonnage, grt, vess_flag, vess_owner, remarks`), treating `-0-` as null. Each entity becomes:
+
+| Field | Value |
+| --- | --- |
+| `list_name` | `OFAC_SDN` |
+| `entity_id`, `entity_name`, `program` | From the CSV |
+| `action` | `add` |
+| `action_date` | Today's UTC date (the date the collector observed it) |
+| `detail` | `remarks` |
+
+An empty response body (no additions that day) yields no rows. `HTTPError` prints a warning.
+
+## Caveats
+
+- The delta feed has no per-row date. `action_date` is the observation date, not OFAC's listing date.
+- `norm_sanctions` drops rows with `action_date` after the as-of date, so historical snapshots never include today's additions.
+- This is context for the model, not a compliance screening service.
+
+Tool: [`get_regulatory`](/mcp/news) returns up to `limit` sanctions alongside documents.

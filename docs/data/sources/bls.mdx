@@ -1,0 +1,37 @@
+---
+title: "bls"
+description: "BLS inflation, payroll, unemployment, and JOLTS series with lag-rule release times."
+---
+
+`src/aipm/ingest/bls.py` posts to `https://api.bls.gov/publicAPI/v2/timeseries/data/`. `BLS_API_KEY` is optional and is sent as `registrationkey` when set; unregistered access has much lower limits.
+
+| | |
+| --- | --- |
+| Server | `macro` |
+| Snapshot file | `macro.csv` |
+| Key / input ID | `BLS:<id>` / `BLS:<id>@<YYYY-MM>` |
+| Class | Usually `monthly` |
+| `observed_at` | Lag rule from month end, 18:00 New York |
+| Source URL | `https://data.bls.gov/timeseries/<id>` |
+
+## Configuration
+
+`bls.series`: `CUUR0000SA0` (CPI-U NSA), `CUUR0000SA0L1E` (core CPI-U NSA), `CES0000000001` (nonfarm employment), `LNS14000000` (unemployment rate), `JTS000000000000000JOL` (JOLTS openings).
+
+## Behavior
+
+`fetch_series(series_id, start_year, end_year)` posts one series per request, skips the `M13` annual average and non-monthly periods, and dates each value at the first of its month. A response status other than `REQUEST_SUCCEEDED` prints a warning and yields nothing. `fetch_all_configured(start_year=2020, end_year=None)` catches `HTTPError` per series; the builder passes `start_year = as_of.year - 5`.
+
+## Release timing
+
+| Prefix | Lag |
+| --- | --- |
+| `BLS:CU` | Month end + 15 days |
+| `BLS:CE`, `BLS:LN` | Month end + 10 days |
+| `BLS:JT` | Month end + 42 days |
+
+<Warning>
+BLS keys do not satisfy required `FRED:` keys. `BLS:LNS14000000` is not `FRED:UNRATE`.
+</Warning>
+
+Tools: [`list_series`, `get_series`](/mcp/macro).

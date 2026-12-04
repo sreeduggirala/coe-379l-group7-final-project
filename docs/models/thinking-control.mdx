@@ -1,0 +1,50 @@
+---
+title: "Thinking control"
+description: "LLM_THINKING_CONTROL: how the client disables Qwen3's thinking phase on vLLM, Ollama, and other servers."
+---
+
+Qwen3 emits a `<think>` reasoning phase before answering. The controller always calls the final structured answer with `thinking=False`, and tool-loop calls use the default `thinking=False` too. Servers disagree on how to turn thinking off, so `LLM_THINKING_CONTROL` selects the mechanism.
+
+## Values
+
+| `LLM_THINKING_CONTROL` | Request when `thinking=False` | Request when `thinking=True` | Use with |
+| --- | --- | --- | --- |
+| `chat_template_kwargs` (default) | `extra_body.chat_template_kwargs.enable_thinking = false` | `enable_thinking = true` | vLLM (the Modal deployment), SGLang |
+| `reasoning_effort` | `extra_body.reasoning_effort = "none"` | Nothing added | Ollama |
+| `none` | Nothing added | Nothing added | Providers that reject unknown request fields |
+
+Any other value raises `LLMConfigError` at `LLMSettings.from_env()`.
+
+## Implementation
+
+```python src/aipm/llm.py
+extra_body = dict(kw.pop("extra_body", None) or {})
+control = s.thinking_control if s is not None else "chat_template_kwargs"
+if control == "chat_template_kwargs":
+    ctk = dict(extra_body.get("chat_template_kwargs") or {})
+    ctk.setdefault("enable_thinking", bool(thinking))
+    extra_body["chat_template_kwargs"] = ctk
+elif control == "reasoning_effort" and not thinking:
+    extra_body.setdefault("reasoning_effort", "none")
+if extra_body:
+    params["extra_body"] = extra_body
+```
+
+- Caller-supplied `extra_body` values win (`setdefault`).
+- When `chat()` is called with an explicit `client` and `model` but no settings, the control defaults to `chat_template_kwargs`.
+
+## Why Ollama needs `reasoning_effort`
+
+The module docstring records that Ollama ignores `chat_template_kwargs`, `think=false`, and the `/no_think` prompt marker, verified on Ollama 0.40.19. Without `reasoning_effort="none"`, every call thinks first, which `.env.example` estimates at 5 to 10 times slower. With `reasoning_effort` and `thinking=True`, the client adds nothing and the server's default applies.
+
+<Note>
+These are version-specific observations. Re-run [`scripts/llm_smoke.py`](/models/smoke-test) after upgrading the server, and compare `completion_tokens` and `model_ms` in run records to confirm thinking is off.
+</Note>
+
+## Where thinking output goes
+
+With vLLM's `--reasoning-parser qwen3`, `<think>` content moves to the message's `reasoning` field and `ChatResult.reasoning` captures it. Servers without a parser leave it in `content`; `strip_think` removes complete blocks before JSON parsing.
+
+## Tests
+
+`tests/test_llm.py` covers the default control (`test_thinking_disabled_by_default_and_extra_body_merged`), enabling thinking and `none` (`test_thinking_enabled_and_control_none`), the Ollama control (`test_thinking_control_reasoning_effort_for_ollama`, `test_reasoning_effort_control_from_env`), and rejection of unknown values (`test_settings_rejects_unknown_thinking_control`).

@@ -1,0 +1,39 @@
+---
+title: "rss_wires"
+description: "Headline metadata from market wires and Federal Reserve feeds, including the required NEWS:FED key."
+---
+
+`src/aipm/ingest/rss_wires.py` parses configured RSS feeds with `feedparser`. It stores headline metadata only (title, link, timestamp, teaser), never article text. No key is needed.
+
+| | |
+| --- | --- |
+| Server | `news` |
+| Snapshot file | `news.jsonl` |
+| Key | `NEWS:FED` for feeds named `fed_*`, otherwise `NEWS:<feed>` |
+| Input ID | `<key>:<first 12 hex of sha1(item id)>` |
+| Class | `news` |
+| `observed_at` | Entry `published_parsed`, else `updated_parsed` |
+
+## Feeds
+
+| Name | Required-key role |
+| --- | --- |
+| `wsj_markets`, `cnbc_top`, `marketwatch_top`, `ft_alphaville` | Context |
+| `fed_press_all`, `fed_press_monetary`, `fed_speeches` | Satisfy `NEWS:FED` |
+
+## Functions
+
+| Function | Behavior |
+| --- | --- |
+| `fetch_feed(source, url)` | Rows `id` (sha1 of `source:` plus entry id, link, or title), `source`, `title`, `link`, `published_at` (UTC ISO), `summary`. Raises if the feed is unparseable and empty |
+| `fetch_all_configured()` | All feeds; any exception per feed prints a warning. Drops duplicate `id`s within one fetch |
+
+## Normalization
+
+`norm_news` drops items without a publication time (adding a coverage note), cleans HTML from titles (300 chars) and summaries (400 chars), and dedupes by input ID. News is retained 30 days before the cutoff.
+
+## Point-in-time behavior
+
+Feeds return only recent items. A historical snapshot sees only what the feed still served when the snapshot was built. Fed feeds reach back about two months, which is enough for the October and November backfills. Wire headlines appear in only the later committed snapshots.
+
+Tools: [`get_headlines`, `get_fed_communications`](/mcp/news).

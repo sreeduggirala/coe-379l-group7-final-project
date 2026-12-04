@@ -1,74 +1,113 @@
 ---
 title: "Command reference"
-description: "Implemented entry points and their arguments."
+description: "Every command-line entry point, its flags, and exit codes."
 ---
 
-Run Python commands with `uv run` from the repository root.
+Run from the repository root with `uv run`.
 
-## Snapshot builder
-
-```bash
-uv run python -m aipm.snapshot --as-of YYYY-MM-DD
-uv run python -m aipm.snapshot --live --only market_prices,fred --skip eia --out /tmp/snapshots
-```
-
-Choose `--as-of` or `--live`; `--only`/`--skip` are comma-separated module names. `--out` is a snapshot root, with the date appended by the writer.
-
-## Controller
+## Snapshot builder: `python -m aipm.snapshot`
 
 ```bash
-uv run python -m aipm.controller --as-of YYYY-MM-DD --report
-uv run python -m aipm.controller --snapshot PATH --sources prices,macro --now UNIX_SECONDS
+uv run python -m aipm.snapshot --as-of 2026-11-20
+uv run python -m aipm.snapshot --live --only market_prices,fred --out /tmp/aipm-snapshots
 ```
 
-| Flag | Default / meaning |
+| Flag | Meaning |
 | --- | --- |
-| `--as-of` / `--snapshot` | Exactly one target required |
+| `--as-of DATE` / `--live` | One required. Point-in-time snapshot at that date's close, or as of now |
+| `--only a,b` | Run only these ingest modules |
+| `--skip a,b` | Skip these modules |
+| `--out ROOT` | Output root (default `snapshots/`); files go to `ROOT/<date>/` and replace existing ones |
+
+See [snapshots](/data/snapshots).
+
+## Controller: `python -m aipm.controller`
+
+```bash
+uv run python -m aipm.controller --as-of 2026-11-20 --report
+uv run python -m aipm.controller --snapshot snapshots/2026-11-20 --sources prices,macro --no-checker
+```
+
+| Flag | Default |
+| --- | --- |
+| `--snapshot PATH` / `--as-of DATE` | One required |
 | `--sources` | `prices,news,macro` |
-| `--no-checker` | Evaluation-only bypass, false by default |
-| `--now` | As-of date at 23:59:59 New York |
+| `--no-checker` | Off (evaluation baseline only) |
+| `--now SECONDS` | 23:59:59 New York on the as-of date |
 | `--max-tool-rounds` | 8 |
 | `--temperature` | 0.0 |
-| `--out` | Repository `runs/` root |
-| `--report` | Also render default report output |
+| `--out` | `runs/` |
+| `--report` | Off; renders into `reports/` |
 
-## Reports
+Exit codes: `0` published, `1` not published, `2` configuration error (`LLMConfigError`, `FileNotFoundError`, `ValueError`). See [controller](/agent/controller).
 
-```bash
-uv run python -m aipm.report PATH_TO_RUN.json --out /tmp/reports
-uv run python -m aipm.report --all runs/checker --out /tmp/reports
-```
-
-One positional run or `--all` directory is required. Batch rendering expects date directories directly under the supplied root.
-
-## Evaluation
+## Reports: `python -m aipm.report`
 
 ```bash
-uv run python eval/run_eval.py cases
-uv run python eval/run_eval.py collect --arms checker,baseline --reps 3
-uv run python eval/run_eval.py collect --snapshots snapshots/2026-11-20 --runs-dir /tmp/model-runs
-uv run python eval/run_eval.py runs --runs-dir /tmp/model-runs
-uv run python eval/run_eval.py ablation --runs-dir /tmp/model-runs --seed 0
-uv run python eval/run_eval.py labels eval/labels/rater_a.csv eval/labels/rater_b.csv
+uv run python -m aipm.report runs/2026-11-20/RUN_ID.json
+uv run python -m aipm.report --all runs/checker --out /tmp/aipm-reports
 ```
 
-`collect` also accepts `--snapshots-root` and `--max-tool-rounds`. `ablation --force-sheet` overwrites an existing labeling sheet; omit it when preserving completed ratings.
+One of a positional run file or `--all RUNS_DIR` is required. `--all` reads `RUNS_DIR/*/*.json`. `--out` defaults to `reports/`.
 
-## Build and developer utilities
+## Schemas: `python -m aipm.models`
 
 ```bash
 uv run python -m aipm.models
-uv run python scripts/llm_smoke.py
-uv run pytest -q
-cd lean
-lake build
 ```
 
-For direct checker invocation, pass a complete request on stdin. For model hosting and standalone MCP commands, see [Modal](/models/modal) and [MCP](/mcp/overview).
+Writes the six JSON schemas to `schemas/`. See [schemas](/reference/schemas).
 
-## Implementation
+## MCP servers
 
-- [`src/aipm/snapshot.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/snapshot.py)
-- [`src/aipm/controller.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/controller.py)
-- [`src/aipm/report.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/report.py)
-- [`eval/run_eval.py`](https://github.com/sreeduggirala/fable-macro/blob/main/eval/run_eval.py)
+```bash
+AIPM_SNAPSHOT=snapshots/2026-11-20 uv run python -m aipm.mcp_servers.prices   # or news, macro
+```
+
+Speaks MCP over stdio. See [MCP servers](/mcp/overview).
+
+## Lean checker
+
+```bash
+cd lean && lake build
+lean/.lake/build/bin/aipm-check < tests/fixtures/checker_request_valid.json
+```
+
+Exit `0` with a response for any parseable request (published or rejected); exit `2` for an unparseable request. See [bridge](/verification/bridge).
+
+## Model endpoint
+
+```bash
+uv run python scripts/llm_smoke.py                   # check the configured endpoint
+uv run modal deploy deploy/vllm_qwen.py              # deploy vLLM on Modal
+uv run modal run deploy/vllm_qwen.py                 # warm it up (billed)
+uv run modal app stop aipm-vllm-qwen3                # stop it
+```
+
+## Evaluation: `eval/run_eval.py`
+
+```bash
+uv run python eval/build_cases.py
+uv run python eval/run_eval.py cases
+uv run python eval/run_eval.py collect [--snapshots DIR ...] [--snapshots-root DIR] [--arms a,b] [--reps N] [--runs-dir DIR] [--max-tool-rounds N]
+uv run python eval/run_eval.py runs [--runs-dir DIR]
+uv run python eval/run_eval.py ablation [--runs-dir DIR] [--seed N] [--force-sheet]
+uv run python eval/run_eval.py labels [SHEET ...]
+```
+
+See [evaluation](/evaluation/overview).
+
+## Tests and fixtures
+
+```bash
+uv run pytest -q
+uv run python tests/fixtures/build_fixtures.py
+uv run python tests/fixtures/build_snapshot_small.py
+uv run python tests/fixtures/build_sample_reports.py
+```
+
+## Docs
+
+```bash
+cd docs && npx mint dev
+```

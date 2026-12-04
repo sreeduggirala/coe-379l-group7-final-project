@@ -1,37 +1,85 @@
 ---
 title: "Allocation and freshness rules"
-description: "The executable acceptance conditions and their edge cases."
+description: "ValidAlloc, Fresh, and the executable checkers allocReasons and freshReasons, with every edge case."
 ---
 
-The checker combines `allocReasons` and `freshReasons`. An empty combined reason list permits approval. The same checks run at publication.
+`checkAll cfg s c now = allocReasons cfg c ++ freshReasons cfg s c now`. An empty list permits approval at `validate` and publication at `publish`. Each rule contributes at most one reason, in the fixed order below.
 
-## Allocation
+## Allocation (`Aipm/Allocation.lean`)
 
-For each weight, the asset must be in the configured universe, appear once, have an integer value from zero through `total_bps`, and the sum must not exceed `total_bps`. Integer shape is checked before Lean by strict Pydantic parsing; negative integers reach Lean and are rejected there.
+```lean
+structure ValidAlloc (cfg : Config) (c : Candidate) : Prop where
+  known    : ∀ w ∈ c.weights, w.asset ∈ cfg.assets
+  nodup    : (c.weights.map (·.asset)).Nodup
+  nonneg   : ∀ w ∈ c.weights, 0 ≤ w.bps
+  le_total : ∀ w ∈ c.weights, w.bps ≤ (cfg.total_bps : Int)
+  sum_le   : (c.weights.map (·.bps)).sum ≤ (cfg.total_bps : Int)
+```
 
-Implicit cash fills the remainder. Zero holdings and 100% cash are valid. A single 100% holding is valid. Groups impose no caps. A zero-bps entry still needs a known unique asset, but does not trigger the positive-holding price requirement.
+| Order | Condition in `allocReasons` | Reason |
+| --- | --- | --- |
+| 1 | Every asset is in `cfg.assets` | `UnknownAsset` |
+| 2 | `noDup` over asset names | `DuplicateAsset` |
+| 3 | Every `bps ≥ 0` | `NegativeWeight` |
+| 4 | Every `bps ≤ total_bps` | `WeightOver100` |
+| 5 | Sum of `bps ≤ total_bps` | `TotalOver100` |
 
-## Freshness
+`cashBps cfg c = total_bps - sum` (negative only for an invalid candidate). `noDup` is a structural Boolean check proved equal to `List.Nodup` by `noDup_iff`.
 
-- Every required key must have an input in the selected checker snapshot.
-- Every asset held at positive weight must have a `PRICE:<asset>` input.
-- Every selected input must be nonfuture and within its configured class age limit.
-- Every cited ID must exist and refer to a fresh input.
+### Accepted edge cases
 
-Classes without configured limits fail closed. Exactly-at-limit inputs pass. All selected inputs are checked, not every historical row on disk.
+- Empty weights: 100% cash.
+- Exactly 10,000 bps.
+- One asset at 10,000 bps. Groups impose no caps.
+- An asset at 0 bps: must still be known and unique, but needs no price.
 
-## Snapshot selection
+## Freshness (`Aipm/Freshness.lean`)
 
-`CheckerSnapshot.from_manifest()` chooses the latest observation for each required key, latest price for every positive holding, and every cited input. It deduplicates by ID and sorts the result. Missing values remain absent so Lean can report the appropriate reasons.
+```lean
+structure Fresh (cfg : Config) (s : Snapshot) (c : Candidate) (now : Nat) : Prop where
+  present    : ∀ k ∈ cfg.required_keys, ∃ i ∈ s.inputs, i.key = k
+  priced     : ∀ w ∈ c.weights, 0 < w.bps → ∃ i ∈ s.inputs, i.key = priceKey w.asset
+  not_future : ∀ i ∈ s.inputs, i.observed_at ≤ now
+  in_limit   : ∀ i ∈ s.inputs, ∃ l, limitOf cfg i.cls = some l ∧ now - i.observed_at ≤ l
+  cited      : ∀ e ∈ c.evidence, ∃ i ∈ s.inputs, i.id = e.input_id
+```
 
-This allows a feature to use old history without forcing every historical observation to be fresh. It also means citing an old observation explicitly can cause rejection even when a fresh latest observation of the same series exists.
+| Order | Condition in `freshReasons` | Reason |
+| --- | --- | --- |
+| 1 | Every required key has an input | `MissingInput` |
+| 2 | Every positive weight has a `PRICE:<asset>` input | `UnpricedAsset` |
+| 3 | No input has `observed_at > now` | `FutureTimestamp` |
+| 4 | Every input that is required **or** not cited is within its limit | `StaleInput` |
+| 5 | Every input that is cited **and** not required is within its limit | `StaleEvidence` |
+| 6 | Every cited ID matches an input | `UnknownEvidence` |
 
-## Evidence and date limits
+Helpers: `limitOf cfg cls` returns the first configured limit for the class; `withinLimit cfg now i` is `now - observed_at ≤ limit`, or `false` with no limit (fail closed); `priceKey t = "PRICE:" ++ t`; `isCited` and `isRequired` partition inputs for rules 4 and 5. `stale_clauses_iff` proves the two stale clauses together equal "every input is within its limit".
 
-The contract validates `Candidate.as_of` as an ISO date, but the formal allocation/freshness predicates do not prove semantic agreement between that date, rationale text, and market facts. Empty evidence is allowed. The checker establishes ID membership and freshness, not whether prose faithfully describes a source.
+### Edge cases
 
-## Implementation
+| Situation | Outcome |
+| --- | --- |
+| Input exactly at its limit | Fresh |
+| Input one second over | `StaleInput` (or `StaleEvidence` if optional and cited) |
+| Input after `now` | `FutureTimestamp` only: `Nat` subtraction gives age 0, so it is not also stale |
+| Class with no configured limit | Stale (fail closed) |
+| Cited ID not in the checker snapshot | `UnknownEvidence` |
+| Required key, cited and stale | `StaleInput` (required inputs always report as `StaleInput`) |
+| Missing SPY that is held and cited | `MissingInput`, `UnpricedAsset`, `UnknownEvidence` together |
 
-- [`lean/Aipm/Allocation.lean`](https://github.com/sreeduggirala/fable-macro/blob/main/lean/Aipm/Allocation.lean)
-- [`lean/Aipm/Freshness.lean`](https://github.com/sreeduggirala/fable-macro/blob/main/lean/Aipm/Freshness.lean)
-- [`src/aipm/models.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/models.py)
+## What Lean checks versus what is on disk
+
+Lean checks only the inputs in the request's `CheckerSnapshot`, which Python builds with `CheckerSnapshot.from_manifest(manifest, required_keys, candidate)`:
+
+1. The latest observation (max `observed_at`) of each required key.
+2. The latest `PRICE:<asset>` for each asset with positive weight.
+3. Every cited input that exists in the manifest.
+
+Results are deduplicated by ID and sorted. Missing items stay missing so Lean can report them. Consequences:
+
+- Old history used by features never counts against freshness.
+- Citing an old observation explicitly can cause `StaleEvidence` or `StaleInput` even when a fresh observation of the same series exists.
+
+## Not checked
+
+The rules do not relate `Candidate.as_of`, the rationale, or claims to the data. `as_of` is only validated as an ISO date by Pydantic. Empty evidence is allowed. ID membership and freshness are checked, not whether a claim is true.

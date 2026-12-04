@@ -1,0 +1,38 @@
+---
+title: "eia"
+description: "Weekly petroleum and natural gas series from the EIA v2 API."
+---
+
+`src/aipm/ingest/eia.py` reads `https://api.eia.gov/v2/<route>/data/`. It needs `EIA_API_KEY`; without it, `require_env` raises and the module is recorded as `FAILED`. The committed snapshots were built without this key and contain no `EIA:` series.
+
+| | |
+| --- | --- |
+| Server | `macro` |
+| Snapshot file | `macro.csv` |
+| Key / input ID | `EIA:<id>` / `EIA:<id>@<period>` |
+| Class | Inferred (weekly for most series) |
+| `observed_at` | Observation date + 7 days, 18:00 New York (`lag_rule:obs_date+7d`) |
+| `metadata` | The record's `units` |
+
+## Configuration
+
+Each series needs its v2 `route`; the legacy `/v2/seriesid/<id>` shortcut returns 404.
+
+| ID | Route | Label |
+| --- | --- | --- |
+| `WCESTUS1` | `petroleum/stoc/wstk` | Crude stocks excl. SPR |
+| `WCSSTUS1` | `petroleum/stoc/wstk` | Crude stocks in SPR |
+| `WCRFPUS2` | `petroleum/sum/sndw` | Crude field production |
+| `NW2_EPG0_SWO_R48_BCF` | `natural-gas/stor/wkly` | Lower 48 gas storage |
+| `WGTSTUS1` | `petroleum/stoc/wstk` | Total gasoline stocks |
+| `WDISTUS1` | `petroleum/stoc/wstk` | Distillate stocks |
+| `WPULEUS3` | `petroleum/pnp/wiup` | Refinery utilization |
+| `E_ERTRR0_XR0_NUS_C` | `petroleum/crd/drill` (`frequency: monthly`) | Rotary rig count |
+
+## Behavior
+
+`fetch_series(series_id, route, api_key, length=300, frequency="weekly")` filters with `facets[series][0]`, sorts by period descending, and normalizes `YYYY-MM` and `YYYY` periods to full dates. `fetch_all_configured()` catches `HTTPError` per series. The `source_url` stored in the manifest is the route URL without the key.
+
+A current fetch is not a vintage archive: revisions overwrite history.
+
+Tools: [`list_series`, `get_series`](/mcp/macro).

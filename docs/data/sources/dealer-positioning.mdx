@@ -1,0 +1,32 @@
+---
+title: "dealer_positioning"
+description: "Repo rates and volumes and primary-dealer fails from the OFR Short-Term Funding Monitor."
+---
+
+`src/aipm/ingest/dealer_positioning.py` reads `https://data.financialresearch.gov/v1/series/full`. No key is needed. It reads the `ofr_dealer` block of `sources.yaml`.
+
+| | |
+| --- | --- |
+| Server | `macro` |
+| Snapshot file | `macro.csv` |
+| Key / input ID | `OFR:<mnemonic>` / `<key>@<period>` |
+| Class | Inferred |
+| Source URL | `https://data.financialresearch.gov/v1/series/full?mnemonic=<m>` |
+
+## Series
+
+| Mnemonic | Meaning | Lag rule |
+| --- | --- | --- |
+| `REPO-DVP_AR_OO-P` | DVP bilateral overnight repo rate | Next business day |
+| `REPO-GCF_AR_OO-P` | GCF overnight repo rate | Next business day |
+| `REPO-DVP_TV_TOT-P` | DVP total repo volume | Next business day |
+| `NYPD-PD_AFtD_TOT-A` | Primary-dealer fails to deliver | Observation date + 9 days |
+| `NYPD-PD_AFtR_TOT-A` | Primary-dealer fails to receive | Observation date + 9 days |
+
+The NY Fed primary-dealer financing totals went stale after the 2022 FR2004 revision and are excluded.
+
+## Behavior
+
+`fetch_series(mnemonic, days_back=400)` reads `timeseries.aggregation` pairs and drops nulls. `fetch_all_configured()` catches `HTTPError` per mnemonic. Confirm units before interpreting values.
+
+Tool: [`get_liquidity`](/mcp/macro) returns every `OFR:` series with its latest change feature.

@@ -1,36 +1,80 @@
 ---
 title: "Model client"
-description: "OpenAI-compatible transport, strict JSON requests, and provider controls."
+description: "aipm.llm: OpenAI-compatible transport, strict JSON output, thinking control, and tool plumbing."
 ---
 
-`aipm.llm` wraps Chat Completions rather than a provider-specific agent framework. `LLMSettings.from_env()` requires a base URL and model name; a blank key becomes `EMPTY`. `get_client()` defaults to a 600-second timeout and two SDK retries, allowing time for a reference endpoint cold start.
+`aipm.llm` wraps the Chat Completions API directly, without an agent framework. Swapping models means changing `LLM_BASE_URL` and `LLM_MODEL` only. The module guarantees response **shape** at most; validity, freshness, and approval are Lean's job.
 
-## Capabilities required
+## Settings
 
-The selected endpoint must support Chat Completions tool calls and the JSON-schema response format used by the client. API compatibility in name alone does not establish support for both. Run `scripts/llm_smoke.py` before a collection batch.
+```python
+@dataclass(frozen=True)
+class LLMSettings:
+    base_url: str
+    model: str
+    api_key: str
+    thinking_control: str = "chat_template_kwargs"
 
-`chat()` returns `ChatResult`: original message, cleaned content, parsed JSON where requested, tool calls, optional reasoning, finish reason, usage, latency, and model identifier. Parsed JSON is not itself a valid allocation; the controller validates the shape and Lean evaluates policy.
+    @classmethod
+    def from_env(cls) -> "LLMSettings": ...
+```
 
-## Thinking controls
+`from_env()` strips whitespace, requires `LLM_BASE_URL` and `LLM_MODEL`, validates `LLM_THINKING_CONTROL` against `THINKING_CONTROLS = ("chat_template_kwargs", "reasoning_effort", "none")`, and substitutes `EMPTY` for a blank key. Failures raise `LLMConfigError`.
 
-| Setting | Request behavior when `thinking=False` |
+`get_client(settings=None, *, timeout=600.0, max_retries=2) -> OpenAI` builds the SDK client. The 10-minute timeout covers a Modal cold start.
+
+## `chat()`
+
+```python
+def chat(messages, tools=None, schema=None, thinking=False, *,
+         client=None, settings=None, **kw) -> ChatResult
+```
+
+<ParamField body="messages" type="list[dict]" required>OpenAI-format messages.</ParamField>
+<ParamField body="tools" type="list[dict] | None">OpenAI tool definitions. Sets `tool_choice="auto"` unless `kw` overrides it.</ParamField>
+<ParamField body="schema" type="BaseModel class | dict | None">Requests strict JSON-schema output via `response_format_for(schema)` and parses the reply into `.parsed`. Validation against the model is left to the caller.</ParamField>
+<ParamField body="thinking" type="bool" default="False">Whether to allow Qwen3's thinking phase. See [thinking control](/models/thinking-control).</ParamField>
+<ParamField body="client, settings" type="OpenAI, LLMSettings">Reuse an existing client and settings. Settings are loaded from the environment when needed.</ParamField>
+<ParamField body="**kw" type="any">Passed to `client.chat.completions.create` (`temperature`, `max_tokens`, `seed`, `extra_body`, `model`).</ParamField>
+
+### `ChatResult`
+
+<ResponseField name="message" type="ChatCompletionMessage">The raw SDK message.</ResponseField>
+<ResponseField name="content" type="str | None">Text with `<think>` blocks removed.</ResponseField>
+<ResponseField name="parsed" type="Any | None">Decoded JSON when `schema` was given.</ResponseField>
+<ResponseField name="tool_calls" type="list">Tool calls from the message.</ResponseField>
+<ResponseField name="reasoning" type="str | None">`reasoning_content` or `reasoning` from the message extras, when the server separates them.</ResponseField>
+<ResponseField name="finish_reason" type="str | None" />
+<ResponseField name="usage" type="dict | None">`prompt_tokens`, `completion_tokens`, `total_tokens` when reported.</ResponseField>
+<ResponseField name="latency_ms" type="float">Wall time of the request.</ResponseField>
+<ResponseField name="model" type="str | None">Model name returned by the server.</ResponseField>
+
+## Structured output helpers
+
+| Function | Behavior |
 | --- | --- |
-| `chat_template_kwargs` | Adds `enable_thinking: false` inside `chat_template_kwargs` |
-| `reasoning_effort` | Adds `reasoning_effort: "none"` |
-| `none` | Sends no thinking-control field |
+| `response_format_for(schema, name=None)` | `{"type": "json_schema", "json_schema": {"name", "schema", "strict": true}}`; name sanitized to `[a-zA-Z0-9_-]`, max 64 chars |
+| `strip_think(text)` | Removes `<think>...</think>` blocks (for servers without a reasoning parser) |
+| `parse_json_content(content)` | `strip_think`, unwrap one code fence, `json.loads`; raises `LLMOutputError(message, raw)` on empty or invalid JSON |
 
-The first is the default for the reference vLLM setup. The second supports the tested Ollama path. With `reasoning_effort` and `thinking=True`, the client omits the override instead of selecting a particular reasoning level. Existing explicit values in `extra_body` are preserved via `setdefault`.
+## Tool plumbing
 
-## Tool translation
+| Function | Behavior |
+| --- | --- |
+| `openai_tool_name(name, prefix=None)` | `prefix__name`, sanitized, max 64 chars |
+| `mcp_tools_to_openai(tools, prefix=None)` | MCP `Tool` objects or dicts to OpenAI function definitions; defaults `type: object` and empty `properties` |
+| `split_tool_name(name)` | `"macro__get_series"` to `("macro", "get_series")`; no `__` gives `(None, name)` |
+| `assistant_message(result)` | The assistant turn including `tool_calls`, for appending before tool results |
+| `tool_message(tool_call_id, content)` | A `role: tool` message; non-strings are JSON-encoded |
+| `tool_arguments(tool_call)` | Decodes arguments; raises `LLMOutputError` if not a JSON object |
 
-MCP tool definitions become OpenAI function schemas, retaining names, descriptions, and parameter schemas. Names are sanitized and limited to 64 characters, and prefixed by server. Helpers preserve tool-call IDs across assistant and tool messages. Tool argument JSON must be an object.
+## Errors
 
-## Provider-specific verification
+| Exception | Raised when |
+| --- | --- |
+| `LLMConfigError` (`RuntimeError`) | Missing `LLM_BASE_URL`/`LLM_MODEL`, unknown thinking control |
+| `LLMOutputError` (`ValueError`) | Reply is empty or invalid JSON where JSON was required; tool arguments invalid. `.raw` holds the original text |
 
-Changing the model or endpoint may change tool/schema behavior, context limits, latency, and numerical explanation quality. Record the endpoint/model configuration with experimental artifacts. The code's documented Ollama compatibility observations are local test evidence, not a universal guarantee for every version.
+## Endpoint requirements
 
-## Implementation
-
-- [`src/aipm/llm.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/llm.py)
-- [`tests/test_llm.py`](https://github.com/sreeduggirala/fable-macro/blob/main/tests/test_llm.py)
-- [`scripts/llm_smoke.py`](https://github.com/sreeduggirala/fable-macro/blob/main/scripts/llm_smoke.py)
+The endpoint must support Chat Completions tool calls **and** `response_format` JSON schema. Run [`scripts/llm_smoke.py`](/models/smoke-test) before any batch. Tests in `tests/test_llm.py` use a fake client and cover settings, request shaping, thinking controls, parsing, and tool helpers.

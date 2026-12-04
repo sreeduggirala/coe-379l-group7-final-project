@@ -1,0 +1,27 @@
+---
+title: "gpr"
+description: "Caldara and Iacoviello Geopolitical Risk index: headline, threats, and acts."
+---
+
+`src/aipm/ingest/gpr.py` downloads the monthly GPR Excel export from `gpr.url`. No key is needed.
+
+| | |
+| --- | --- |
+| Server | `macro` |
+| Snapshot file | `macro.csv` |
+| Class | `monthly` |
+| `observed_at` | Month end + 15 days, 18:00 New York (`lag_rule:month_end+15d`) |
+
+## Series
+
+| Excel column | Series ID | Label |
+| --- | --- | --- |
+| `GPR` | `GPR:INDEX` | Geopolitical Risk Index |
+| `GPRT` | `GPR:THREAT` | Threats sub-index |
+| `GPRA` | `GPR:ACT` | Acts sub-index |
+
+`fetch_gpr_index()` parses `Sheet1`, dates each value at its `month`, and skips blanks. The file's roughly 45 country sub-indices are not ingested. `HTTPError` prints a warning and returns empty.
+
+The index updates around the 10th of each month, so consecutive runs often show unchanged values.
+
+Tools: [`get_macro_dashboard`](/mcp/macro) (`GPR:INDEX` with `chg_1`), `list_series`, `get_series`.

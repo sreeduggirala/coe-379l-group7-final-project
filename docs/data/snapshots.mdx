@@ -1,53 +1,117 @@
 ---
 title: "Frozen snapshots"
-description: "Build, inspect, and preserve the data used by one allocation run."
+description: "Build, inspect, and preserve the data a run sees: CLI, files, manifest selection, and retention."
 ---
 
+A snapshot is a directory `snapshots/<as_of>/` holding every row the model may see and a `manifest.json` listing which observations are citable. MCP servers read only this directory, so a run can be replayed exactly.
+
+## Build
+
 ```bash
-uv run python -m aipm.snapshot --as-of 2026-11-20 --out /tmp/aipm-backfill
-uv run python -m aipm.snapshot --live --only market_prices,fred,rss_wires --out /tmp/aipm-live
+uv run python -m aipm.snapshot --as-of 2026-11-20                 # historical, point-in-time
+uv run python -m aipm.snapshot --live                             # as_of = today
+uv run python -m aipm.snapshot --as-of 2026-11-20 --only market_prices,fred --out /tmp/snaps
 ```
 
-`--as-of` and `--live` are mutually exclusive. `--only` and `--skip` take comma-separated registry names. Unknown names and future as-of dates fail argument validation. A partial snapshot may build successfully but fail the publication policy.
+<ParamField body="--as-of" type="YYYY-MM-DD">
+  Point-in-time snapshot as of that date's 23:59:59 New York cutoff. Mutually exclusive with `--live`; one is required. Future dates fail with `--as-of cannot be in the future`.
+</ParamField>
+<ParamField body="--live" type="flag">
+  Snapshot as of today. Mode `live`, ID `<date>-live`.
+</ParamField>
+<ParamField body="--only" type="comma-separated modules">
+  Run only these registry modules.
+</ParamField>
+<ParamField body="--skip" type="comma-separated modules">
+  Skip these modules. Unknown names in `--only` or `--skip` fail argument parsing.
+</ParamField>
+<ParamField body="--out" type="path" default="snapshots/">
+  Output root. The writer appends `<as_of>/`.
+</ParamField>
 
-## Build phases
-
-`fetch_module()` makes provider requests. `build_snapshot()` is a pure transform over supplied DataFrames: normalize, filter by cutoff, trim history, compute features, select citable observations, and produce a manifest. `write_snapshot()` persists the result.
+The CLI prints one status line per module and ends with `=== wrote <dir> (<n> citable inputs, <size> MB) ===`.
 
 <Warning>
-`write_snapshot()` removes existing files in the target date directory before writing. Use a distinct `--out` root for a rebuild or experiment when an earlier snapshot is referenced by runs or reports.
+`write_snapshot()` deletes every file in the target date directory before writing. Use a separate `--out` root when rebuilding a date that runs or reports already reference.
 </Warning>
+
+## Phases
+
+| Function | Network | Disk | Role |
+| --- | --- | --- | --- |
+| `fetch_module(module, as_of, live)` | Yes | No | Call one ingest module with sized lookbacks |
+| `build_snapshot(frames, as_of, live, notes, created_at)` | No | No | Normalize, cut off, trim, compute features, select citable inputs |
+| `write_snapshot(out_dir, manifest, files, feats)` | No | Yes | Persist manifest, data files, `features.json` |
+| `run(as_of, live, only, skip, out_dir)` | Yes | Yes | The CLI pipeline |
 
 ## Files
 
-| File | Contents |
+| File | Columns or fields | Sources |
+| --- | --- | --- |
+| `manifest.json` | `SnapshotManifest`: `snapshot_id`, `as_of`, `created_at`, `mode`, `coverage_notes`, `inputs` | All |
+| `prices.csv` | `input_id, source, ticker, date, close, adj_close, volume` | `market_prices`, `kalshi`, `databento_futures` |
+| `macro.csv` | `input_id, observed_at, source, series_id, obs_date, value, metadata, release_basis` | FRED, BLS, EIA, Treasury, NY Fed ACM, OFR, GPR |
+| `positioning.csv` | `input_id, observed_at, source, report_type, market_name, cftc_code, report_date`, then sorted position fields (`*_positions_long[_all]`, `*_positions_short[_all]`, `open_interest_all`) | `cftc` |
+| `crypto.csv` | `input_id, observed_at, source, metric, entity, date, value, unit, provider` | `crypto` |
+| `movers.csv` | `input_id, observed_at, source, date, direction, rank, ticker, name, pct_change, price, volume` | `market_movers` (live only) |
+| `news.jsonl` | `input_id, key, observed_at, source, feed, title, link, published_at, summary` | `rss_wires`, `federal_register`, `congress` |
+| `calendar.jsonl` | `input_id, key, observed_at, source, category, event_date, title, detail, provider` | `calendar` |
+| `sanctions.jsonl` | `input_id, key, observed_at, source, list_name, entity_id, entity_name, program, action, action_date, detail` | `ofac_sanctions` |
+| `features.json` | One feature object per line | `aipm.features` |
+
+CSV files omit `key` (it is `input_id` up to `@`). `prices.csv` also omits `observed_at`, which follows the documented 16:00 ET rule (17:00 ET for Databento) and appears in the manifest for citable rows. Prices round to 4 decimals, other files to 6. A data file is absent when no rows survive. `manifest.json` and `features.json` are always written.
+
+## Identities
+
+| Concept | Example | Meaning |
+| --- | --- | --- |
+| Key | `PRICE:SPY`, `FRED:CPIAUCSL`, `NEWS:FED` | A series |
+| Input ID | `PRICE:SPY@2026-11-20`, `FRED:CPIAUCSL@2026-10`, `NEWS:FED:3f2a…` | One observation |
+| Snapshot ID | `2026-11-20-asof`, `2026-12-03-live` | Date and mode |
+
+| Family | Key | Input ID |
+| --- | --- | --- |
+| Prices | `PRICE:<ticker>` (Kalshi `PRICE:KALSHI:<market>`, Databento `PRICE:DATABENTO:<symbol>`) | `<key>@<date>` |
+| Macro | `<series_id>` | `<key>@<period>`; period is `YYYY-MM`, `YYYY-Qn`, or a date |
+| CFTC | `CFTC:<report_type>:<cftc_code>` | `<key>@<report_date>` |
+| Crypto | `CRYPTO:<metric>:<entity>` | `<key>@<date>` |
+| Movers | `MOVER:<direction>:<rank>` | `<key>@<date>` |
+| News | `NEWS:FED` or `NEWS:<feed>` | `<key>:<12-hex hash of item id>` |
+| Calendar | `CAL:<category>` | `CAL:<12-hex hash of event id>` |
+| Sanctions | `OFAC:<list_name>` | `OFAC:<entity_id>@<action_date>` |
+| Features | `FEAT:<subject>:<name>` | `<key>@<date>` |
+
+## Which inputs are citable
+
+`_select_manifest_rows` keeps manifests small:
+
+- **Time series** (`prices.csv`, `macro.csv`, `positioning.csv`, `crypto.csv`): the latest observation of each key, plus any observation still within its class limit at the cutoff.
+- **News, calendar, sanctions, movers**: every retained row.
+- **Features**: all of them.
+
+Data files keep older history for features and context. Citing a history row that is not in the manifest yields `UnknownEvidence`.
+
+## Hashes
+
+Each manifest input's `sha256` hashes the normalized payload rows for that `input_id` (sorted-key JSON, excluding `cls`, `observed_at`, `source_url`, `period`) before CSV rounding. Feature hashes cover `input_id`, `value`, and `inputs`. Hashes are not checksums of file bytes, and readers do not recompute them. See [trust boundaries](/architecture/trust-boundaries).
+
+## Retention
+
+| File | Kept |
 | --- | --- |
-| `manifest.json` | Snapshot identity, mode, creation time, coverage notes, citable input metadata |
-| `prices.csv` | Source, ticker, date, close, adjusted close, volume, input ID |
-| `macro.csv` | Series, observation period, value, metadata, release basis and observed time |
-| `positioning.csv` | Wide CFTC positions and open interest by market/report/date |
-| `crypto.csv` | Metric, entity, date, value, unit, provider |
-| `movers.csv` | Direction, rank, ticker, price, percentage move, volume |
-| `news.jsonl` | Feed, headline, link, publication time, summary |
-| `calendar.jsonl` | Event category, date, title, detail, provider |
-| `sanctions.jsonl` | List, entity, program, action, observed action date |
-| `features.json` | Computed numerical features and contributing input IDs |
+| `prices.csv` | Last 260 rows per ticker |
+| `macro.csv` | Daily series: 2 years; others: 5 years |
+| `news.jsonl` | 30 days before the cutoff |
+| `positioning.csv` | 26 weeks |
+| `crypto.csv` | 90 days |
+| `calendar.jsonl` | As-of date through 60 days ahead (applied in the normalizer) |
 
-Files with no retained data may be absent. The manifest and features file are written regardless. The data files contain history beyond the subset that is citable.
+Retention is independent of freshness. A retained row can be history (not citable) or stale context.
 
-## Manifest identities
+## Coverage notes
 
-A series `key`, such as `PRICE:SPY`, differs from an observation `id`, such as `PRICE:SPY@2026-11-20`. An input includes its class, UTC `observed_at`, source module, source URL, SHA-256 metadata, and optional reference period. Snapshot IDs follow `<date>-live` or `<date>-asof`.
+`coverage_notes` collects module status lines, normalizer exclusions (for example `fred: FRED:SP500 has no ALFRED vintages; dated obs_date+1 day`), an as-of news count (`as-of mode: 63 news item(s) on or before the cutoff (26 Fed)`), and a reminder that undated macro sources use lag rules.
 
-For prices, macro, positioning, and crypto, the manifest includes the latest observation per key even if stale, plus observations inside the freshness window. Every retained news, calendar, sanctions, and mover row is citable; all generated features are included. The checker later selects required inputs, held-asset prices, and cited observations from this manifest.
+## Committed snapshots
 
-## Retained context
-
-Price history is capped at 260 rows per ticker; daily macro history uses two years and other macro history five years. News retains 30 days, CFTC 26 weeks, and crypto 90 days. These retention horizons are separate from freshness limits. A retained row can be noncitable history or stale context.
-
-Hashes are computed from normalized payloads before persisted CSV rounding. They are not a simple checksum of the on-disk file bytes. Readers currently trust manifest metadata; see [integrity limits](/architecture/trust-boundaries).
-
-## Implementation
-
-- [`src/aipm/snapshot.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/snapshot.py)
-- [`src/aipm/models.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/models.py)
+`snapshots/` holds 20 as-of snapshots for trading days from 2026-11-04 to 2026-12-02. All have mode `as_of`, and all contain the six required keys. They were built without `EIA_API_KEY`, `CONGRESS_API_KEY`, and `DATABENTO_API_KEY`, so they have no EIA, Congress, or Databento rows, and no `movers.csv` (movers are dated today and fall after a historical cutoff). News is mostly Fed and Federal Register items, with a growing number of wire headlines in later dates.

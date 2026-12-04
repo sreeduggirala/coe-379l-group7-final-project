@@ -1,63 +1,76 @@
 ---
 title: "Time and freshness semantics"
-description: "Distinguish economic periods, release times, snapshot cutoffs, and judgment times."
+description: "Economic periods, release times, the snapshot cutoff, and the judgment time."
 ---
+
+Freshness is measured from when data became **available**, never from when it was downloaded or the period it describes. The builder keeps these clocks separate.
 
 ## Four clocks
 
-| Field | Meaning |
-| --- | --- |
-| `period`, `obs_date`, bar date | Economic reference period or market observation date |
-| `observed_at` | Normalized availability timestamp used for freshness |
-| `created_at` | Time the snapshot or run artifact was constructed |
-| `now` / publish time | Time against which Lean evaluates the supplied inputs |
+| Field | Meaning | Example |
+| --- | --- | --- |
+| `period`, `obs_date`, bar date | Economic reference period or market date | October CPI: `2026-10` |
+| `observed_at` | Normalized availability time, used for freshness | CPI first released 2026-11-13 |
+| `created_at` | When the snapshot or run was built | Wall clock at build time |
+| `now`, publish time | When Lean evaluates the inputs | `validate.now`, `publish.now` |
 
-A monthly CPI observation's period may be October while its release is in November. Dating it from the period start incorrectly makes fresh data appear stale and can permit look-ahead when used inconsistently. The builder separates these fields.
+Dating CPI from its period start would make fresh data look stale and, used inconsistently, would let a historical snapshot see data before release.
 
 ## Cutoff
 
-Rows must have `observed_at` no later than 23:59:59 America/New_York on the as-of date. Timezone conversion uses `zoneinfo`, including daylight saving changes. `--live` chooses today's date but still normalizes against this end-of-day cutoff.
+`as_of_cutoff(as_of)` is 23:59:59 America/New_York on the as-of date, converted to UTC with `zoneinfo` (DST-aware). `build_snapshot` drops every normalized row with `observed_at` after the cutoff. `--live` uses today's date and the same end-of-day cutoff.
 
-## Timestamp conventions
+## `observed_at` rules
 
-| Data | `observed_at` rule |
-| --- | --- |
-| yfinance and regular prices | Bar date at 16:00 New York |
-| Databento bars | Bar date at 17:00 New York |
-| FRED vintage records | Initial-release date at 00:00 UTC |
-| FRED daily fallback | Next calendar day |
-| News | Source publication/update timestamp |
-| Crypto daily observations | Next UTC midnight |
-| CFTC | Report date + 3 days, 18:00 New York |
-| Calendar and OFAC | Snapshot cutoff, class `reference` |
+| Data | Rule | `release_basis` |
+| --- | --- | --- |
+| yfinance and Kalshi bars | Bar date at 16:00 New York | n/a |
+| Databento bars | Bar date at 17:00 New York | n/a |
+| Market movers | Date at 16:00 New York | n/a |
+| FRED with ALFRED vintages | First-release date (`realtime_start`, `output_type=4`) at 00:00 UTC | `alfred_initial_release` |
+| FRED daily series without vintages | `obs_date + 1 day` at 00:00 UTC | `lag_rule:obs_date+1d(no_alfred_vintages)` |
+| FRED non-daily series without vintages | Excluded, with a coverage note | n/a |
+| News | Feed `published`/`updated`, Federal Register `publication_date`, Congress `updateDate`; bare dates mean 00:00 New York | n/a |
+| Crypto daily values | Next UTC midnight | n/a |
+| CFTC | `report_date + 3 days` at 18:00 New York (Tuesday positions, Friday release) | n/a |
+| Calendar, OFAC | Snapshot cutoff, class `reference` | n/a |
+| Other macro | Lag rule below | `lag_rule:<base>+<n><unit>` |
 
-FRED's date-only release convention can overstate age by less than a day. Missing non-daily release information leads to exclusion rather than using the economic period as a release date.
+FRED's date-only release convention overstates age by less than a day, which is conservative.
 
-## Lag rules for providers without release timestamps
+## Lag rules
 
-| Prefix | Lag at 18:00 New York |
-| --- | --- |
-| `BLS:CU` | Month end + 15 days |
-| `BLS:CE`, `BLS:LN` | Month end + 10 days |
-| `BLS:JT` | Month end + 42 days |
-| Other `BLS:` | Month end + 45 days |
-| `EIA:` | Observation date + 7 days |
-| `TREASURY:AUCTION` | Observation date |
-| `TREASURY:DEBT` | Next business day |
-| `OFR:NYPD` | Observation date + 9 days |
-| Other `OFR:`, `NYFED:ACM` | Next business day |
-| `GPR:` | Month end + 15 days |
+`_LAG_RULES` maps a `series_id` prefix to a `LagRule(days, hh=18, month_end, business_days)`. The first matching prefix wins. `observed_at = base + days` at `hh:00` New York, where `base` is the observation date or the end of its month.
 
-These are implementation assumptions, not proofs of the true availability time. Business-day offsets do not implement every source-specific holiday calendar. `macro.csv` records a `release_basis` so estimated times are visible.
+| Prefix | Rule | Basis string |
+| --- | --- | --- |
+| `BLS:CU` | Month end + 15 days | `lag_rule:month_end+15d` |
+| `BLS:CE`, `BLS:LN` | Month end + 10 days | `lag_rule:month_end+10d` |
+| `BLS:JT` | Month end + 42 days | `lag_rule:month_end+42d` |
+| `BLS:` (other) | Month end + 45 days | `lag_rule:month_end+45d` |
+| `EIA:` | Observation date + 7 days | `lag_rule:obs_date+7d` |
+| `TREASURY:AUCTION` | Observation date (same day, 18:00) | `lag_rule:obs_date+0d` |
+| `TREASURY:DEBT` | Next business day | `lag_rule:obs_date+1bday` |
+| `OFR:NYPD` | Observation date + 9 days | `lag_rule:obs_date+9d` |
+| `OFR:` (other) | Next business day | `lag_rule:obs_date+1bday` |
+| `NYFED:ACM` | Next business day (assumed; undocumented upstream) | `lag_rule:obs_date+1bday` |
+| `GPR:` | Month end + 15 days | `lag_rule:month_end+15d` |
 
-## Checker freshness
+A series with no matching rule is excluded with a coverage note. Rules are upper bounds on usual lags, chosen so an as-of snapshot never sees data before release. Business-day offsets use pandas `BDay` and ignore holidays.
 
-For every selected input, Lean requires a configured limit, `observed_at <= now`, and `now - observed_at <= max_age_s`. Required series must be present, positive holdings must be priced, and cited IDs must exist and be fresh. At publication the same conditions run again.
+## Freshness classes
 
-MCP display freshness uses the historical cutoff for as-of snapshots and snapshot `created_at` for live snapshots. The controller defaults to the historical cutoff for both modes. Pass `--now` explicitly when evaluating expiration relative to actual wall-clock time.
+Macro series get a class from the median spacing of their observation dates (`infer_cls`): at most 4 days is `daily`, at most 10 `weekly`, at most 45 `monthly`, otherwise `quarterly`. A series with fewer than two dates defaults to `monthly`. Prices, crypto, and movers are `daily`; CFTC is `weekly`; news is `news`; calendar and OFAC are `reference`.
 
-## Implementation
+## Checker freshness versus display freshness
 
-- [`src/aipm/snapshot.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/snapshot.py)
-- [`src/aipm/mcp_servers/_store.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/mcp_servers/_store.py)
-- [`lean/Aipm/Freshness.lean`](https://github.com/sreeduggirala/fable-macro/blob/main/lean/Aipm/Freshness.lean)
+| | Reference time | Used for |
+| --- | --- | --- |
+| MCP `stale` flag | Cutoff for as-of snapshots, `created_at` for live snapshots | Guiding the model |
+| Lean `withinLimit` | `validate.now`, then `publish.now` | The decision |
+
+The controller defaults `now` to the as-of cutoff in both modes. Pass `--now` to evaluate at real wall-clock time.
+
+<Note>
+Lean ages use natural-number subtraction, so an input after `now` has age 0 and is caught by `FutureTimestamp`, not `StaleInput`.
+</Note>

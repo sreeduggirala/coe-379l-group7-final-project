@@ -1,46 +1,73 @@
 ---
-title: "Environment and dependencies"
-description: "Configure the model, source credentials, and executable locations."
+title: "Environment variables"
+description: "Every variable the code reads, where it is read, and what happens when it is missing."
 ---
 
-`aipm.config` loads `.env` from the repository root with `python-dotenv`. `load_sources()` and `load_portfolio_config()` cache parsed YAML within the process. Restart a process after editing configuration.
+`aipm.config` calls `load_dotenv(REPO_ROOT / ".env")` at import time, so every module that imports it sees `.env` values. Copy `.env.example` to `.env` and fill in what you need.
 
-## Environment variables
+<Warning>
+`.env` holds secrets and is git-ignored. Do not commit it, paste it into issues, or ship it with archived runs. The snapshot writer strips credential-like query parameters (`api_key`, `apikey`, `registrationkey`, `token`, `key`) from persisted source URLs, but logs and exception text still deserve review before sharing.
+</Warning>
 
-| Variable | Purpose | Default / requirement |
+## Model endpoint
+
+Read by `aipm.llm.LLMSettings.from_env()` and `aipm.controller.context_tokens()`.
+
+<ResponseField name="LLM_BASE_URL" type="string" required>
+  Chat Completions base URL, usually ending in `/v1`. Examples: `https://<workspace>--aipm-vllm-qwen3-serve.modal.run/v1`, `http://localhost:11434/v1`. Missing or blank raises `LLMConfigError`.
+</ResponseField>
+
+<ResponseField name="LLM_MODEL" type="string" required>
+  The server's exact served-model name: `Qwen/Qwen3-8B` on vLLM, `qwen3:8b` on Ollama. `.env.example` pre-fills `Qwen/Qwen3-8B`. Missing or blank raises `LLMConfigError`.
+</ResponseField>
+
+<ResponseField name="LLM_API_KEY" type="string">
+  Bearer token. A blank value becomes `EMPTY`, because the OpenAI SDK requires a non-empty key even for unauthenticated servers.
+</ResponseField>
+
+<ResponseField name="LLM_THINKING_CONTROL" type="string" default="chat_template_kwargs">
+  How to disable Qwen3's thinking phase: `chat_template_kwargs` (vLLM, SGLang), `reasoning_effort` (Ollama), or `none`. Any other value raises `LLMConfigError`. See [thinking control](/models/thinking-control).
+</ResponseField>
+
+<ResponseField name="LLM_CONTEXT_TOKENS" type="integer" default="16384">
+  The controller's context budget. Match the server's window (`--max-model-len` on vLLM, `OLLAMA_CONTEXT_LENGTH` on Ollama).
+</ResponseField>
+
+## Data sources
+
+Needed only to build new snapshots. Replaying committed snapshots needs none of them.
+
+| Variable | Module | Missing behavior | Register |
+| --- | --- | --- | --- |
+| `FRED_API_KEY` | `fred` | `require_env` raises; the module is recorded as `FAILED` in `coverage_notes` | [fred.stlouisfed.org](https://fred.stlouisfed.org/docs/api/api_key.html) |
+| `EIA_API_KEY` | `eia` | `require_env` raises; recorded as `FAILED` | [eia.gov](https://www.eia.gov/opendata/register.php) |
+| `BLS_API_KEY` | `bls` | Optional. Sent as `registrationkey` when set; lower public rate limits without it | [data.bls.gov](https://data.bls.gov/registrationEngine/) |
+| `CONGRESS_API_KEY` | `congress` | Prints a skip warning and returns no rows | [api.congress.gov](https://api.congress.gov/sign-up) |
+| `DATABENTO_API_KEY` | `databento_futures` | Prints a skip warning and returns no rows (paid provider) | Databento account |
+
+<Tip>
+The committed snapshots were built without `EIA_API_KEY`, so they contain no `EIA:` series. Check a snapshot's `coverage_notes` to see which modules ran.
+</Tip>
+
+## Runtime paths
+
+<ResponseField name="AIPM_SNAPSHOT" type="path">
+  Snapshot directory for a standalone MCP server. Read by `aipm.mcp_servers._store.snapshot_dir_from_env()`. Missing, or pointing at a directory without `manifest.json`, raises `RuntimeError`. The controller sets it automatically to the absolute snapshot path.
+</ResponseField>
+
+<ResponseField name="AIPM_CHECKER_BIN" type="path" default="lean/.lake/build/bin/aipm-check">
+  Override for the Lean executable, read by `aipm.checker.checker_bin()`.
+</ResponseField>
+
+## Model hosting (outside `.env`)
+
+| Variable | Where | Purpose |
 | --- | --- | --- |
-| `LLM_BASE_URL` | Chat Completions base URL, usually ending `/v1` | Required for model calls |
-| `LLM_MODEL` | Server's exact served-model identifier | Required for model calls |
-| `LLM_API_KEY` | Bearer credential | Empty value becomes `EMPTY` for unauthenticated local servers |
-| `LLM_THINKING_CONTROL` | `chat_template_kwargs`, `reasoning_effort`, or `none` | `chat_template_kwargs` |
-| `LLM_CONTEXT_TOKENS` | Controller's estimated context budget | `16384`; match server capacity |
-| `AIPM_SNAPSHOT` | Snapshot directory for standalone MCP servers | Required by standalone servers; controller supplies it |
-| `AIPM_CHECKER_BIN` | Override checker executable path | `lean/.lake/build/bin/aipm-check` |
-| `FRED_API_KEY` | FRED API access | Required for `fred` ingestion |
-| `EIA_API_KEY` | EIA API access | Required for `eia` ingestion |
-| `BLS_API_KEY` | BLS registration key | Optional; public mode has lower limits |
-| `CONGRESS_API_KEY` | Congress.gov access | Missing key skips that provider with a warning |
-| `DATABENTO_API_KEY` | Databento futures access | Optional, paid provider; missing key skips it |
-| `AIPM_GPU` | Modal GPU selection | `A10G` |
-| `VLLM_API_KEY` | Authentication inside Modal deployment | Required in the `aipm-vllm` Modal secret |
-| `HF_TOKEN` | Optional model-download credential | May be included in the Modal secret |
-| `OLLAMA_CONTEXT_LENGTH` | Ollama server context | Set `16384` for the documented local setup |
+| `AIPM_GPU` | Local shell at `modal deploy` time | Modal GPU type for `deploy/vllm_qwen.py`; default `A10G` |
+| `VLLM_API_KEY` | Modal secret `aipm-vllm` | vLLM `--api-key`; `serve()` refuses to start without it |
+| `HF_TOKEN` | Modal secret `aipm-vllm` (optional) | Avoids anonymous Hugging Face rate limits on first download |
+| `OLLAMA_CONTEXT_LENGTH` | Ollama server process | Ollama's context window; set `16384` to match the controller |
 
-Do not commit `.env`. The snapshot writer strips credential-like query parameters from persisted source URLs, but arbitrary exception text and logs still deserve review before sharing.
+## Dependencies
 
-## Files
-
-`config/sources.yaml` selects provider series, feeds, tickers, and labels. `config/portfolio.yaml` defines the allowed allocation universe and formal policy. `config/calendar.yaml` supplies manually maintained FOMC and release dates and calendar settings. These are distinct concerns: a context ticker in source configuration is not automatically an allowed holding.
-
-## Dependency policy
-
-The package requires Python 3.12 or newer. `pyproject.toml` declares the dependency ranges; `uv.lock` captures the resolved environment. The implementation uses the MCP SDK's v2 `MCPServer` API and pins `mcp>=2.3,<3`. Other central dependencies are Pydantic, pandas, requests, feedparser, Jinja2, OpenAI, Modal, yfinance, and Databento. Parsing libraries include lxml and xlrd. Dev dependencies include pytest, Hypothesis, responses, and openpyxl.
-
-NumPy and AnyIO are imported by the code and supplied by the resolved dependency graph. Lean is independently pinned; vLLM is pinned inside the Modal image to `0.34.0` rather than installed in the local Python environment.
-
-## Implementation
-
-- [`.env.example`](https://github.com/sreeduggirala/fable-macro/blob/main/.env.example)
-- [`pyproject.toml`](https://github.com/sreeduggirala/fable-macro/blob/main/pyproject.toml)
-- [`src/aipm/config.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/config.py)
-- [`deploy/vllm_qwen.py`](https://github.com/sreeduggirala/fable-macro/blob/main/deploy/vllm_qwen.py)
+`pyproject.toml` declares ranges and `uv.lock` pins the resolved set. Runtime: `databento`, `feedparser`, `jinja2`, `lxml`, `mcp>=2.3,<3` (the SDK v2 `MCPServer` API), `modal`, `openai`, `pandas`, `pydantic`, `python-dotenv`, `pyyaml`, `requests`, `xlrd`, `yfinance`. Dev group: `hypothesis`, `openpyxl`, `pytest`, `responses`. NumPy and AnyIO arrive transitively. vLLM `0.34.0` is pinned inside the Modal image, not installed locally.

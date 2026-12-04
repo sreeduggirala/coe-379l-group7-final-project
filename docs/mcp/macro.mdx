@@ -1,30 +1,85 @@
 ---
-title: "Macro tool reference"
-description: "Five tools for economic releases, curve features, liquidity, and positioning."
+title: "Macro server"
+description: "Five tools for economic series, the macro dashboard, CFTC positioning, and funding liquidity."
 ---
 
-| Tool | Parameters | Result / limits |
-| --- | --- | --- |
-| `list_series` | `prefix: str \| None = None` | Labels and latest observations; at most 80 series, excluding auction results |
-| `get_series` | `series_id: str`, `lookback=12` | History plus selected features and release basis; lookback 1–60 |
-| `get_macro_dashboard` | None | Selected policy/rates, inflation, labor, growth, credit, sentiment and GPR series; curve slopes |
-| `get_positioning` | `market: str \| None`, `limit=15` | Latest CFTC reports by market/type, net positions and weekly changes; maximum 40 |
-| `get_liquidity` | None | Selected OFR/Fed/ACM/debt series and up to 16 recent auction rows |
+`aipm.mcp_servers.macro` (MCP name `aipm-macro`). Instructions sent to the client: each series is dated by its release time; cite input IDs, and `FEAT:*` IDs for changes.
 
-```json
+Every reply starts with `snapshot_id`, `as_of`, and `reference_time`. A series observation has the shape `{period, value}` plus the [freshness envelope](/mcp/store), where `period` is the part of the input ID after `@`.
+
+Series IDs are qualified: `FRED:DGS10`, `BLS:CUUR0000SA0`, `EIA:WCESTUS1`, `OFR:REPO-GCF_AR_OO-P`, `NYFED:ACM:term_premium:10Y`, `GPR:INDEX`, `TREASURY:DEBT_OUTSTANDING`. Labels come from `sources.yaml` plus fixed labels for GPR, ACM, and Treasury debt.
+
+## `list_series`
+
+Every series except Treasury auctions, with label and latest observation.
+
+<ParamField body="prefix" type="string | null" default="null">Filter by prefix, for example `FRED:`.</ParamField>
+
+<ResponseField name="series" type="array">`{series_id, label, period, value, ...envelope}`, at most 80.</ResponseField>
+<ResponseField name="truncated" type="boolean">`true` when more than 80 matched.</ResponseField>
+
+## `get_series`
+
+Observations of one series, newest last, with change features.
+
+<ParamField body="series_id" type="string" required>Qualified ID. Unknown IDs raise `no series '<id>' in this snapshot; see list_series`.</ParamField>
+<ParamField body="lookback" type="integer" default="12">Observations, clamped to 1 to 60.</ParamField>
+
+<ResponseField name="series_id, label" type="string" />
+<ResponseField name="release_basis" type="string">How the latest row was dated, for example `alfred_initial_release` or `lag_rule:month_end+15d`.</ResponseField>
+<ResponseField name="rows" type="array">Observations.</ResponseField>
+<ResponseField name="features" type="array">Available features among `chg_1`, `pct_1`, `chg_12`, `pct_12`, `chg_4`, `pct_4`, `chg_5`, `chg_20`, `pct_20`, `zscore_60`, each `{name, value, ...envelope}`.</ResponseField>
+
+```json Example call
 {"name": "macro__get_series", "arguments": {"series_id": "FRED:CPIAUCSL", "lookback": 13}}
 ```
 
-Series use qualified IDs such as `FRED:DGS10`, `BLS:<id>`, `EIA:<id>`, `OFR:<mnemonic>`, and `NYFED:ACM:term_premium:10Y`. An unavailable series produces an error directing the caller to discovery.
+## `get_macro_dashboard`
 
-## Dashboard and derived values
+A one-screen summary. No parameters. Missing series are omitted, never zero-filled.
 
-The dashboard omits unavailable series. A missing dashboard item does not mean zero. Inflation change features may be percentages; yield slopes are percentage points. `release_basis` exposes whether the latest observation used a provider release date or an estimated lag.
+| Series | Change feature |
+| --- | --- |
+| `FRED:DFF`, `FRED:SOFR`, `FRED:DGS2`, `FRED:DGS10`, `FRED:DGS30` | `chg_20` |
+| `FRED:CPIAUCSL`, `FRED:CPILFESL`, `FRED:PCEPILFE` | `pct_12` (year over year) |
+| `FRED:UNRATE`, `FRED:PAYEMS` | `chg_1` |
+| `FRED:ICSA` | `chg_4` |
+| `FRED:GDPNOW` | `chg_1` |
+| `FRED:BAMLH0A0HYM2`, `FRED:BAMLC0A0CM` | `chg_20` |
+| `FRED:DTWEXBGS` | `pct_20` |
+| `FRED:VIXCLS` | `chg_5` |
+| `FRED:UMCSENT`, `GPR:INDEX` | `chg_1` |
 
-CFTC net positions are long minus short for available trader categories. Week-over-week differences require a prior report. A market filter performs a case-insensitive literal substring match, and a failed filter reports available markets. Auction values are irregular event observations rather than regular time series.
+<ResponseField name="dashboard" type="array">`{series_id, label, period, value, ...envelope, change}`; `change` is the feature object or `null`.</ResponseField>
+<ResponseField name="curve" type="array">`10s2s`, `30s10s`, `10y_minus_ffr` in percentage points, when available.</ResponseField>
 
-The tool layer may return old history for context. Freshness and citability metadata tell the model which exact IDs it can use as evidence, while Lean checks the chosen IDs against its own timestamp.
+## `get_positioning`
 
-## Implementation
+CFTC Commitments of Traders: latest report per market and report type, with net positions and week-over-week changes.
 
-- [`src/aipm/mcp_servers/macro.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/mcp_servers/macro.py)
+<ParamField body="market" type="string | null" default="null">Case-insensitive literal substring of the market name (`GOLD`, `S&P 500`, `UST 10Y`, `EURO FX`). No match raises a tool error listing up to 30 markets.</ParamField>
+<ParamField body="limit" type="integer" default="15">Clamped to 1 to 40.</ParamField>
+
+<ResponseField name="positioning" type="array">
+  <Expandable title="item">
+    <ResponseField name="market, report_type, report_date" type="string" />
+    <ResponseField name="open_interest" type="number" />
+    <ResponseField name="net" type="object">Category (`noncomm`, `comm`, `m_money`, `prod_merc`, `swap`, `lev_money`, `asset_mgr`, `dealer`) to `{net, wow}`. `net` is long minus short; `wow` needs a prior report.</ResponseField>
+    <ResponseField name="input_id, ..." type="envelope">Class `weekly`.</ResponseField>
+  </Expandable>
+</ResponseField>
+<ResponseField name="truncated" type="boolean" />
+<ResponseField name="markets" type="list[string]">Every market name, only when `market` is omitted.</ResponseField>
+
+## `get_liquidity`
+
+Funding and liquidity. No parameters.
+
+<ResponseField name="series" type="array">
+  Every series starting with `OFR:`, `NYFED:ACM`, `FRED:RRPONTSYD`, `FRED:WALCL`, `FRED:SOFR`, `FRED:M2SL`, or `TREASURY:DEBT`, with `change` set to the first available of `chg_20`, `chg_4`, `chg_1`.
+</ResponseField>
+<ResponseField name="recent_auctions" type="array">The 16 most recent Treasury auction rows, newest first: `{term, metric, auction_date, value, ...envelope}`.</ResponseField>
+
+## Interpretation
+
+A yield change is in percentage points; a `pct_*` feature on an index is a percent. CFTC net and week-over-week values are computed on the fly and have no `FEAT:` ID; cite the CFTC input ID. Old history may appear for context, but only manifest rows are citable.

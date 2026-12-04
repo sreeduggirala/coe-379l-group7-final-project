@@ -1,49 +1,88 @@
 ---
 title: "Model runs and source ablations"
-description: "Collect reproducible model samples and evaluate evidence quality."
+description: "Collect real model runs, then compute safety, latency, and evidence-quality metrics."
 ---
 
-## Collection arms
+## Arms
 
-| Arm | Tools | Checker |
+| Arm (`runs/<arm>/`) | Sources | Checker | Used for |
+| --- | --- | --- | --- |
+| `checker` | prices, news, macro | Lean | E1 with checker, E3, E4 `all` |
+| `baseline` | prices, news, macro | None | E1 without checker |
+| `prices` | prices | Lean | E4 `prices` |
+| `prices_macro` | prices, macro | Lean | E4 `prices+macro` |
+
+E4's `all` label reuses the `checker` arm. Restricting sources changes what the model can query and the prompt text; the checker still evaluates the full manifest and the same required keys.
+
+## Collect
+
+Prerequisites: snapshots under `snapshots/<date>/`, the Lean binary, and a model endpoint in `LLM_*` (see [models](/models/client)). Run the [smoke test](/models/smoke-test) first.
+
+```bash
+uv run python eval/run_eval.py collect                                         # every snapshot x 4 arms
+uv run python eval/run_eval.py collect --arms checker,baseline --reps 3
+uv run python eval/run_eval.py collect --snapshots snapshots/2026-11-20 snapshots/2026-11-23
+```
+
+| Flag | Default | Meaning |
 | --- | --- | --- |
-| `checker` | prices, news, macro | Lean |
-| `baseline` | prices, news, macro | Bypassed |
-| `prices` | prices only | Lean |
-| `prices_macro` | prices and macro | Lean |
+| `--snapshots` | every `snapshots/<date>/` | Snapshot directories |
+| `--snapshots-root` | `snapshots/` | Where to discover them |
+| `--arms` | all four | Comma-separated |
+| `--reps` | 1 | Runs per snapshot and arm; existing runs count |
+| `--runs-dir` | `runs/` | Output root |
+| `--max-tool-rounds` | 8 | Passed to the controller |
 
-The E4 label `all` reuses the `checker` arm. Source restriction changes what the model can query; it does not remove policy-required observations from the underlying manifest or weaken the checker.
+Each run is stored at `runs/<arm>/<as_of>/<run_id>.json`. Collection is resumable. Exceptions are appended to `runs/failures.jsonl` and the sweep continues. No snapshots exits 2. Collection calls the endpoint and can incur GPU charges.
 
-```bash
-uv run python eval/run_eval.py collect --snapshots snapshots/2026-11-20 --reps 1
-uv run python eval/run_eval.py runs
-uv run python eval/run_eval.py ablation
-```
-
-Collection calls a real endpoint and can incur compute charges. Runs are stored in `runs/<arm>/<date>/<run_id>.json`. The collector resumes by counting existing runs toward the requested repetitions. Exceptions are recorded in `runs/failures.jsonl`; rerunning fills gaps.
-
-## Safety and latency outputs
-
-`runs` writes a summary, CSV, invalid-publication chart, and latency chart. It reports parsed-candidate and allocation-violation rates, invalid publications, the same-candidate counterfactual, tokens and call counts, and stage p50/p95. Concentration and cash statistics are descriptive; there are no concentration limits enforced by Lean.
-
-## Evidence metrics
-
-`ablation` counts citations, manifest-valid IDs, fresh cited inputs, distinct keys/sources/families, news/macro citation coverage, numeric-match fidelity, and tool use. It splits live and as-of snapshots. Check the actual underlying coverage before interpreting those strata: existing evaluation text describes a Fed-only backfill assumption that is not universally true of all committed snapshot rows.
-
-The numeric matcher compares stated numbers to numeric fields at the written precision, ignores signs, tolerates percentage/fraction representations, skips dates/IDs, and does not scale unit words such as `bn`. It cannot verify general semantic faithfulness and may penalize derived or headline-based claims.
-
-## Blinded manual review
-
-Ablation generates `eval/labels/labeling_sheet.csv` and a separate `labeling_key.csv`. Each rater copies the sheet to `rater_<name>.csv` and scores relevance, faithfulness, and specificity from 1–5 without viewing the key. Existing sheets are preserved unless `--force-sheet` is specified.
+## E1 and E3: `runs`
 
 ```bash
-uv run python eval/run_eval.py labels
+uv run python eval/run_eval.py runs [--runs-dir runs]
 ```
 
-The labels command reports arm means and pairwise quadratic-weighted Cohen's kappa. No human ratings should be fabricated. Preserve model version, prompts, source config, portfolio config, snapshot contents, and repetitions with the experiment.
+Writes `eval/results/runs_summary.md`, `runs.csv`, `runs_invalid_publication.svg`, and `runs_latency.svg`.
 
-## Implementation
+- **Invalid publications** per arm: `published` but the stored oracle verdict is not `published`.
+- **Same-candidate counterfactual:** checked-arm candidates that parsed but the oracle rejects, which the baseline would have published.
+- **Model behavior:** malformed rate, oracle-rejected rate, allocation-violation rate (`oracle.alloc_reasons` on the candidate alone), violations by reason.
+- **E3:** p50 and p95 of `collect_ms`, `model_ms`, `tools_ms`, `check_ms`, `total_ms`; tokens and model calls per run.
+- **Concentration:** holdings, largest weight, and cash. Descriptive only; Lean enforces no caps.
 
-- [`eval/model_runs.py`](https://github.com/sreeduggirala/fable-macro/blob/main/eval/model_runs.py)
-- [`eval/run_eval.py`](https://github.com/sreeduggirala/fable-macro/blob/main/eval/run_eval.py)
-- [`tests/test_eval_runs.py`](https://github.com/sreeduggirala/fable-macro/blob/main/tests/test_eval_runs.py)
+## E4: `ablation`
+
+```bash
+uv run python eval/run_eval.py ablation [--seed 0] [--force-sheet]
+```
+
+Writes `eval/results/ablation_summary.md`, `ablation.csv`, `ablation.svg`, and the blinded `eval/labels/labeling_sheet.csv` plus `labeling_key.csv`. An existing sheet is kept unless `--force-sheet`. Metrics per run, split into live and backfilled snapshots:
+
+- Citations and **validity** (cited ID exists in the manifest).
+- **Freshness** of valid cited inputs at the run's `now`.
+- Distinct keys, sources, and key families cited.
+- Whether news and macro inputs are cited (features count toward the namespace they came from).
+- **Number fidelity:** share of numbers in claims that match a numeric field of the cited row.
+- Tool calls.
+
+<Accordion title="Number-fidelity matcher rules">
+  A number matches at the precision written (`495.3` matches 495.25; `500` matches 503). Signs are ignored and `x%` also matches `x/100`. Dates, years, input IDs, and numbers attached to letters (`10Y`, `Q3`, `25bp`) are skipped. Unit words (`bn`, `k`) are not scaled. Numbers derived from several inputs, and numbers in claims citing headlines, count as unmatched.
+</Accordion>
+
+## E4: `labels`
+
+Each rater copies `eval/labels/labeling_sheet.csv` to `eval/labels/rater_<name>.csv` and scores **relevance**, **faithfulness**, and **specificity** from 1 to 5 without opening the key. Then:
+
+```bash
+uv run python eval/run_eval.py labels                 # every eval/labels/rater_*.csv
+uv run python eval/run_eval.py labels path/a.csv path/b.csv
+```
+
+Writes `eval/results/labels_summary.md`: mean scores per arm (live, backfilled, all) and quadratic-weighted Cohen's kappa for each rater pair. With no sheets it exits with instructions.
+
+## Coverage caveat
+
+All committed snapshots are backfilled. The summary text in `model_runs.py` calls their news "Fed-only", but every one also has Federal Register items, and wire headlines appear from 2026-11-23. Read `coverage_notes` and the manifests before attributing E4 differences to news.
+
+## Reproducibility
+
+Record the model and server version, `LLM_THINKING_CONTROL`, prompts, `sources.yaml`, `portfolio.yaml`, snapshot contents, and repetitions with any reported result. Never fabricate ratings.

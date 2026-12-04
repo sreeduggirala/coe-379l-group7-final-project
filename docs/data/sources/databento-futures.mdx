@@ -1,0 +1,34 @@
+---
+title: "databento_futures"
+description: "CME continuous front-month daily bars from Databento (paid, optional)."
+---
+
+`src/aipm/ingest/databento_futures.py` pulls daily OHLCV for continuous front-month CME contracts from Databento's `GLBX.MDP3` dataset. It requires a paid subscription and `DATABENTO_API_KEY`.
+
+| | |
+| --- | --- |
+| Server | `prices` |
+| Snapshot file | `prices.csv` |
+| Key / input ID | `PRICE:DATABENTO:<symbol>` / `<key>@<date>` |
+| Class | `daily` |
+| `observed_at` | Bar date at 17:00 America/New_York |
+| Source URL | `https://databento.com/datasets/GLBX.MDP3` |
+
+## Configuration
+
+`databento.dataset` (`GLBX.MDP3`), `databento.schema` (`ohlcv-1d`), and `databento.symbols`: `ES.c.0`, `NQ.c.0`, `ZN.c.0`, `ZB.c.0`, `ZT.c.0`, `ZQ.c.0`, `CL.c.0`, `GC.c.0`, `HG.c.0`.
+
+## Behavior
+
+`fetch_all_configured(days_back=730)`:
+
+1. Without `DATABENTO_API_KEY`, prints `DATABENTO_API_KEY not set -- skipping` and returns an empty frame.
+2. Imports `databento` lazily and calls `Historical(key).timeseries.get_range(dataset, symbols, schema, stype_in="continuous", start)`.
+3. Any client exception prints a warning and returns empty. A response without a `symbol` column also returns empty.
+4. Emits `ticker, source="databento", price_date, open, high, low, close, adj_close (=close), volume`.
+
+<Warning>
+The module was written against the `databento` client source and never run end to end with a real key. Verify the first real output before relying on it. None of the committed snapshots contains Databento rows.
+</Warning>
+
+Futures context does not enlarge the investable universe. The rows appear through [`get_market_context`](/mcp/prices) and `get_prices`.

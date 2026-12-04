@@ -1,0 +1,41 @@
+---
+title: "Configuration overview"
+description: "The three YAML files, the environment, and who reads what."
+---
+
+Configuration is split by concern. Policy, providers, and the event calendar live in YAML under `config/`. Credentials and endpoint settings live in `.env`. Nothing is merged or overridden across sources: each file has one owner.
+
+```mermaid
+flowchart LR
+    ENV[.env<br/>python-dotenv] --> CFG[aipm.config]
+    PY[config/portfolio.yaml] --> MOD[aipm.models.load_portfolio_config]
+    SY[config/sources.yaml] --> LS[aipm.config.load_sources]
+    CY[config/calendar.yaml] --> CAL[aipm.ingest.calendar]
+    CFG --> LLM[aipm.llm]
+    CFG --> ING[aipm.ingest.*]
+    LS --> ING
+    LS --> SNAP[aipm.snapshot]
+    LS --> MCP[MCP servers: labels]
+    MOD --> CTRL[controller + checker request]
+    MOD --> SNAP
+    MOD --> MCP
+    MOD --> REP[aipm.report]
+```
+
+| File | Loaded by | Cached | Purpose | Guide |
+| --- | --- | --- | --- | --- |
+| `.env` | `aipm.config` at import (`load_dotenv(REPO_ROOT / ".env")`) | Process environment | Model endpoint, provider keys | [Environment](/configuration/environment) |
+| `config/portfolio.yaml` | `aipm.models.load_portfolio_config()` | `lru_cache(maxsize=1)` | Universe, `total_bps`, freshness limits, required keys | [Portfolio policy](/configuration/portfolio) |
+| `config/sources.yaml` | `aipm.config.load_sources()` | `lru_cache(maxsize=1)` | Provider series, feeds, tickers, markets, URLs | [Source config](/configuration/sources) |
+| `config/calendar.yaml` | `aipm.ingest.calendar` (read on every fetch) | No | FOMC and macro release dates | [Calendar config](/configuration/calendar) |
+
+<Note>
+Both YAML loaders cache per process. Restart the process after editing `portfolio.yaml` or `sources.yaml`.
+</Note>
+
+## Separation of concerns
+
+- A ticker in `sources.yaml` `market_prices.tickers` is **context**. Only tickers in `portfolio.yaml` `groups` can be held.
+- `market_prices.all_tickers()` fetches the union of both lists, so every holdable asset always gets a price series.
+- Every checker request carries the portfolio policy as a `CheckerConfig`, with day limits converted to seconds. Lean never reads YAML.
+- A `RunResult` does not embed the YAML it ran under. Archive the config with any experiment.

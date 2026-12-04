@@ -1,39 +1,69 @@
 ---
 title: "Formal guarantees"
-description: "Soundness, completeness, and workflow invariants checked by Lean."
+description: "Every theorem in lean/Aipm/Proofs, what it states, and the axiom audit."
 ---
 
-The proof development separates declarative propositions from executable rejection lists, then relates them. `lake build` checks every theorem against the pinned Lean toolchain.
+The proofs relate each declarative specification to its executable checker, then show the state machine can only reach `approved` or `published` through passing checks. `lake build` checks every theorem against Lean `v4.36.0`.
 
-## Headline results
+## Headline result
 
-| Theorem family | Meaning |
+<Card title="run_published_sound" icon="shield-check">
+  If `aipm-check` ends in `published` for **any** event sequence, the published allocation satisfies `ValidAlloc` and its snapshot satisfies `Fresh` at the publication time.
+</Card>
+
+```lean
+theorem run_published_sound {cfg : Config} {es : List Event} {s : Snapshot} {c : Candidate}
+    {t : Nat} (h : (run cfg es).1 = .published s c t) : ValidAlloc cfg c ∧ Fresh cfg s c t
+```
+
+## Allocation (`Proofs/Allocation.lean`)
+
+| Theorem | Statement |
 | --- | --- |
-| `allocReasons_eq_nil_iff` | No allocation reasons exactly when `ValidAlloc` holds |
-| `allocReasons_sound`, `allocReasons_complete` | The allocation checker accepts only valid allocations and accepts every allocation satisfying its specification |
-| `freshReasons_eq_nil_iff` | No freshness reasons exactly when `Fresh` holds |
-| `freshReasons_sound`, `freshReasons_complete` | The freshness checker agrees with its declarative predicate |
-| `checkAll_eq_nil_iff` | Combined checks characterize both required properties |
-| `step_preserves`, `reachable_inv` | The workflow invariant is preserved by transitions and holds in reachable states |
-| `approved_only_via_validate` | Approval must arise through a successful validation path |
-| `published_only_via_publish`, `publish_requires_match` | Publication arises through the matching publish transition |
-| `published_sound`, `run_published_sound` | A reachable/executable published result satisfies the modeled allocation and freshness conditions |
+| `ite_nil_iff` | A one-reason clause `if p then [] else [r]` is empty iff `p` |
+| `noDup_iff` | `noDup l = true ↔ l.Nodup` |
+| `allocReasons_eq_nil_iff` | `allocReasons cfg c = [] ↔ ValidAlloc cfg c` |
+| `allocReasons_sound` | No reasons implies `ValidAlloc` |
+| `allocReasons_complete` | `ValidAlloc` implies no reasons |
 
-Supporting lemmas establish duplicate detection, age-limit equivalence, initial invariants, and reachability of folded event sequences.
+## Freshness (`Proofs/Freshness.lean`)
 
-## Proof audit
+| Theorem | Statement |
+| --- | --- |
+| `withinLimit_iff` | `withinLimit cfg now i = true ↔ ∃ l, limitOf cfg i.cls = some l ∧ now - i.observed_at ≤ l` |
+| `stale_clauses_iff` | The `StaleInput` and `StaleEvidence` clauses both pass iff every input is within its limit |
+| `freshReasons_eq_nil_iff` | `freshReasons cfg s c now = [] ↔ Fresh cfg s c now` |
+| `freshReasons_sound`, `freshReasons_complete` | The two directions |
 
-The development uses no Mathlib. It has no `sorry`, custom axioms, or `native_decide`. `Proofs/Axioms.lean` uses guarded `#print axioms` output for headline theorems, expecting Lean's standard `propext`, `Classical.choice`, and `Quot.sound` dependencies. A changed axiom dependency fails the guarded build. CI also scans formal source files for `sorry` and `admit`.
+## Workflow (`Workflow.lean`, `Proofs/Workflow.lean`)
 
-## Scope of the guarantee
+| Theorem | Statement |
+| --- | --- |
+| `foldl_runStep_fst`, `run_fst` | The executable's final state equals `step` folded over the events |
+| `checkAll_eq_nil_iff` | `checkAll cfg s c now = [] ↔ ValidAlloc cfg c ∧ Fresh cfg s c now` |
+| `approved_only_via_validate` | `step st e = .approved s c t` implies `st = .validating s c`, `e = .validate t`, and `checkAll cfg s c t = []` |
+| `published_only_via_publish` | `step st e = .published s c t` implies `st` was already that published state, or `st = .approved s c t0`, `e = .publish c s t`, and `checkAll cfg s c t = []` |
+| `publish_requires_match` | From `approved s c t`, a `publish c' s' now` that reaches `published s2 c2 t2` has `c' = c`, `s' = s`, `s2 = s`, `c2 = c`, `t2 = now` |
+| `Inv` (definition) | `approved` and `published` states satisfy `ValidAlloc ∧ Fresh` at their recorded time; other states trivially |
+| `inv_init` | `Inv` holds for `collecting` |
+| `step_preserves` | `Inv` is preserved by every transition, for any event, including adversarial ones |
+| `reachable_inv` | `Inv` holds in every `Reachable` state |
+| `published_sound` | Every reachable `published s c t` has `ValidAlloc cfg c ∧ Fresh cfg s c t` |
+| `foldl_step_reachable` | Folding `step` from a reachable state stays reachable |
+| `run_published_sound` | The headline result above |
 
-Completeness is relative to the written predicates, not a claim that every economically sensible portfolio is accepted under every input configuration. Soundness is relative to supplied structured inputs and configured rules. It does not prove provider authenticity, prompt safety, semantic evidence faithfulness, Python feature arithmetic, or profitable investment performance.
+## Axiom audit (`Proofs/Axioms.lean`)
 
-The invariant is about a single event-sequence run. It does not implement global deduplication across separate controller invocations or concurrent report writes. For implementation assumptions, see [trust boundaries](/architecture/trust-boundaries).
+Each headline theorem has a `#guard_msgs` that pins its `#print axioms` output to Lean's standard `[propext, Classical.choice, Quot.sound]`:
 
-## Implementation
+`published_sound`, `run_published_sound`, `reachable_inv`, `publish_requires_match`, `allocReasons_eq_nil_iff`, `freshReasons_eq_nil_iff`.
 
-- [`lean/Aipm/Proofs/Allocation.lean`](https://github.com/sreeduggirala/fable-macro/blob/main/lean/Aipm/Proofs/Allocation.lean)
-- [`lean/Aipm/Proofs/Freshness.lean`](https://github.com/sreeduggirala/fable-macro/blob/main/lean/Aipm/Proofs/Freshness.lean)
-- [`lean/Aipm/Proofs/Workflow.lean`](https://github.com/sreeduggirala/fable-macro/blob/main/lean/Aipm/Proofs/Workflow.lean)
-- [`lean/Aipm/Proofs/Axioms.lean`](https://github.com/sreeduggirala/fable-macro/blob/main/lean/Aipm/Proofs/Axioms.lean)
+If any of them ever depended on `sorryAx` or a new `axiom`, the build would fail. The sources contain no `sorry`, `admit`, custom axioms, or `native_decide`, and the CI `lean` job greps `lean/Aipm`, `lean/Main.lean`, and `lean/Aipm.lean` for `sorry` and `admit` before building.
+
+## Scope
+
+- Completeness is relative to the written predicates. It says the checker rejects nothing that satisfies them, not that every sensible portfolio is accepted.
+- Soundness is relative to the structured inputs. It does not prove provider authenticity, timestamp accuracy, feature arithmetic, prompt safety, claim faithfulness, or investment performance.
+- The invariant covers one event sequence. It does not deduplicate publications across separate controller runs or concurrent report writers.
+
+The unproved trusted base is listed in [trust boundaries](/architecture/trust-boundaries).

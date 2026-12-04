@@ -21,6 +21,22 @@ A run is stored as `RunResult` JSON and validated against `schemas/run_result.sc
 | `llm_calls`, `usage` | Model-call count and summed token usage when provided |
 | `latency`, `errors` | Stage timing and accumulated diagnostics |
 
+## Example (abridged)
+
+```json runs/2026-11-20/RUN_ID.json
+{"run_id": "20261121T050000Z-1a2b3c", "as_of": "2026-11-20", "snapshot_id": "2026-11-20-asof",
+ "sources": ["prices", "news", "macro"], "servers": ["prices", "news", "macro"],
+ "use_checker": true, "model": "Qwen/Qwen3-8B", "now": 1795237199, "publish_delay_s": 1,
+ "candidate": {"as_of": "2026-11-20", "weights": [{"asset": "SPY", "bps": 3000}], "rationale": "...", "evidence": []},
+ "checker": {"final_state": "published", "reasons": [], "trace": []},
+ "final_state": "published", "reasons": [], "published": true,
+ "tool_calls": [{"server": "prices", "tool": "list_assets", "args": {}, "input_ids": ["PRICE:SPY@2026-11-20"], "is_error": false, "chars": 9120}],
+ "llm_calls": 5, "latency": {"collect_ms": 900, "model_ms": 41000, "tools_ms": 120, "check_ms": 18, "total_ms": 42100},
+ "errors": []}
+```
+
+Values are illustrative. `run_id` is `%Y%m%dT%H%M%SZ-<6 hex>` in UTC.
+
 ## Tool records
 
 Each `ToolCallRecord` contains `server`, `tool`, `args`, `input_ids`, `is_error`, and `chars`. Input IDs are extracted from the text actually sent to the model, after truncation or budget replacement. The record does not retain the complete tool text. An unknown server is stored as null.
