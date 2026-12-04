@@ -232,11 +232,18 @@ Suggested roles (fill in names in `docs/ROLES.md`): **A** Lean specification and
 - Acceptance: the differential test passes, and CI builds Lean before running pytest.
 
 ### PR 7: `feat/snapshots`
-- `src/aipm/snapshot.py`: use `aipm.ingest.REGISTRY` and `fetcher()` to run every ingest module, and write `snapshots/<as_of>/`. Every row gets `observed_at` from the source timestamp (FRED `date`, RSS `published_parsed`, yfinance bar date) and a `source_url`. Each module fails independently.
-- **Point-in-time as-of mode** (`--as-of YYYY-MM-DD`): filter all rows to `observed_at ≤ as_of`. For FRED, use ALFRED `realtime_start=realtime_end=as_of` to avoid look-ahead (extend `fred.fetch_series` with an optional `realtime` parameter). Federal Register queries by date. RSS wires and the Fed feeds only return recent items, so historical snapshots have thinner news; record that in the manifest and the report.
-- `src/aipm/features.py`: 1-, 5- and 20-day returns, 20-day volatility, drawdown, z-scores (ported from the evaluators in the deleted `triggers.py`; see `git show d1dfae0:src/fable_macro/triggers.py`), macro MoM and YoY changes, and curve slopes. This keeps the numbers computed in Python, not by the model.
-- Trim lookbacks (about 260 trading days for prices, 5 years for macro) so each snapshot stays under ~2 MB.
-- **Do this immediately:** start live daily capture (Dec 4–9), and backfill as-of snapshots for 20 trading days in Oct–Nov 2026.
+- `src/aipm/snapshot.py` runs every module in `aipm.ingest.REGISTRY` (each fails independently, with the failure recorded in `coverage_notes`), normalizes the rows, and writes `snapshots/<as_of>/`. The file layout and the per-source `observed_at` rules are in the module docstring. Every data row carries its `input_id`.
+- **`observed_at` is source time.**
+  - yfinance bars: the 16:00 ET close.
+  - FRED: the observation's **initial-release date from ALFRED** (`output_type=4`, `realtime_end=as_of`). `fred.fetch_series` gained `realtime_*`, `observation_end` and `output_type` parameters.
+  - Sources without release timestamps (BLS, EIA, Treasury, OFR, NY Fed ACM, GPR, CFTC): a documented upper-bound publication-lag rule, recorded per row in `release_basis`.
+  - News: the feed `pubDate`.
+  - Calendar and OFAC: the as-of cutoff (`reference` class).
+- **The manifest holds the citable subset:** the latest observation of each series key, plus any observation still within its freshness limit, plus every news, calendar and sanctions item and every feature. Older history stays in the data files with its `input_id` for features and context.
+- **Point-in-time as-of mode** (`--as-of YYYY-MM-DD`) keeps rows with `observed_at` ≤ 23:59:59 ET on that date. The Federal Register query is capped at that date. This PR also fixes its term query: the API wants `|`, not `OR`, and the old query matched only 21 documents in total. The Fed RSS feeds reach back to early October, while the wire feeds only return recent items, which the manifest records.
+- `src/aipm/features.py` computes 1-, 5- and 20-day returns, 20-day volatility, the 252-day drawdown, the 60-day z-score (ported from the evaluators in the deleted `triggers.py`), macro changes per class, and curve slopes (10s2s, 30s10s, 10y minus fed funds). **Each feature is a citable input** (`FEAT:<subject>:<name>@<date>`) that lists the input_ids it was computed from.
+- Lookbacks: 260 trading days for prices, 2 years for daily macro, 5 years for other macro, 26 weeks for CFTC (stored wide, one row per input), 90 days for crypto, 30 days for news. A live smoke run without FRED/EIA produced **3.2 MB** (1.6 MB of it prices for 87 tickers), so expect about 3.5 MB with FRED.
+- **Do this immediately:** start live daily capture (Dec 4–9) and backfill as-of snapshots for 20 trading days in Oct–Nov 2026: `uv run python -m aipm.snapshot --as-of <date>` (needs `FRED_API_KEY`; `EIA_API_KEY` is optional).
 - Acceptance: 20 or more snapshot directories are committed, each with a manifest that validates against the schema.
 
 ### PR 8: `feat/mcp-servers`
