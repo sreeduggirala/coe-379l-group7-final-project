@@ -1,0 +1,77 @@
+---
+title: "Lean project overview"
+description: "The lean/ directory: build targets, module graph, and how to run the checker."
+---
+
+The formal core is a Lean 4 package named `aipm` pinned to `leanprover/lean4:v4.36.0`, with no Mathlib or other dependencies.
+
+```toml lean/lakefile.toml
+name = "aipm"
+version = "0.1.0"
+defaultTargets = ["Aipm", "aipm-check"]
+
+[[lean_lib]]
+name = "Aipm"
+
+[[lean_exe]]
+name = "aipm-check"
+root = "Main"
+```
+
+## Module graph
+
+```mermaid
+flowchart TB
+    T[Aipm/Types.lean] --> A[Aipm/Allocation.lean]
+    T --> F[Aipm/Freshness.lean]
+    A --> W[Aipm/Workflow.lean]
+    F --> W
+    W --> TS[Aipm/Tests.lean]
+    A --> PA[Proofs/Allocation.lean]
+    F --> PF[Proofs/Freshness.lean]
+    PA --> PF
+    W --> PW[Proofs/Workflow.lean]
+    PA --> PW
+    PF --> PW
+    PW --> AX[Proofs/Axioms.lean]
+    W --> MAIN[Main.lean: aipm-check]
+```
+
+`Aipm.lean` imports every module, so building the `Aipm` library checks all specifications, proofs, tests, and the axiom audit.
+
+| Module | Contents | Page |
+| --- | --- | --- |
+| `Aipm/Types.lean` | `Reason`, `FreshnessClass`, `Weight`, `Evidence`, `Candidate`, `Input`, `Snapshot`, `FreshnessLimit`, `Config`, `Event`, `State`, JSON instances | [Types](/verification/types) |
+| `Aipm/Allocation.lean` | `ValidAlloc`, `noDup`, `allocReasons`, `cashBps` | [Rules](/verification/rules) |
+| `Aipm/Freshness.lean` | `limitOf`, `withinLimit`, `priceKey`, `Fresh`, `isCited`, `isRequired`, `freshReasons` | [Rules](/verification/rules) |
+| `Aipm/Workflow.lean` | `checkAll`, `State.isTerminal`, `step`, `Reachable`, `TraceStep`, `runStep`, `run`, `run_fst` | [State machine](/verification/workflow) |
+| `Aipm/Proofs/*.lean` | Soundness, completeness, invariant, end-to-end safety, axiom audit | [Guarantees](/verification/guarantees) |
+| `Aipm/Tests.lean` | 26 `#guard` checks | [Lean tests](/verification/tests) |
+| `Main.lean` | stdin/stdout executable | [Checker bridge](/verification/bridge) |
+
+## Build and run
+
+```bash
+cd lean
+lake build
+echo '<CheckerRequest JSON>' | .lake/build/bin/aipm-check
+```
+
+A failing `#guard`, a broken proof, or a changed axiom dependency fails `lake build`. From the repository root:
+
+```bash
+lean/.lake/build/bin/aipm-check < tests/fixtures/checker_request_valid.json
+```
+
+```json Output
+{"final_state":"published","reasons":[],"trace":[{"event":"collected","reasons":[],"state":"analyzing"},{"event":"analyzed","reasons":[],"state":"validating"},{"event":"validate","reasons":[],"state":"approved"},{"event":"publish","reasons":[],"state":"published"}]}
+```
+
+## Design principles
+
+- **Specification and checker are separate.** Each rule is a `Prop` (`ValidAlloc`, `Fresh`) plus an executable function returning reasons, proved equivalent.
+- **Integers only.** Weights are `Int` basis points and times are `Nat` Unix seconds. No floating point.
+- **Total and fail-closed.** `step` defines every state and event pair. A freshness class without a limit is stale.
+- **The model has no authority.** It only supplies the `Candidate` inside `analyzed` and `publish` events, which the controller constructs.
+
+`docs/lean_spec.md` in the repository restates the properties in plain language.

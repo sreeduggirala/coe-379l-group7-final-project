@@ -1,29 +1,69 @@
 ---
-title: "News tool reference"
-description: "Four tools for headlines, Fed communications, regulation, and catalysts."
+title: "News server"
+description: "Four tools for headlines, Fed communications, regulatory actions, and upcoming catalysts."
 ---
 
-| Tool | Parameters | Result / limits |
-| --- | --- | --- |
-| `get_headlines` | `since: str \| None`, `sources: list[str] \| None`, `limit=15` | Newest-first headlines and available feeds; maximum 30 items |
-| `get_fed_communications` | `limit=15` | Items with `NEWS:FED`; maximum 30 |
-| `get_regulatory` | `since: str \| None`, `limit=15` | Federal Register/Congress documents and sanctions; maximum 30 per list |
-| `get_calendar` | `days_ahead=30` | Events through requested horizon, clamped to 0–60 days; maximum 30 items |
+`aipm.mcp_servers.news` (MCP name `aipm-news`). Instructions sent to the client: treat headlines as leads and cite input IDs. Items carry titles and teasers only, never article text.
 
-`since` uses `YYYY-MM-DD` and filters document/headline dates. Unknown source names and malformed dates are tool errors. The sanctions list returned by `get_regulatory` is limited separately and is not filtered by the document `since` condition.
+Every reply starts with `snapshot_id`, `as_of`, and `reference_time`. News items share one shape:
 
-```json
+<ResponseField name="news item" type="object">
+  <Expandable title="fields">
+    <ResponseField name="feed" type="string">`wsj_markets`, `fed_speeches`, `federal_register`, `congress_gov`, ...</ResponseField>
+    <ResponseField name="title" type="string" />
+    <ResponseField name="summary" type="string | null">Cut to 200 characters.</ResponseField>
+    <ResponseField name="link" type="string" />
+    <ResponseField name="input_id, observed_at, age_d, stale, citable" type="envelope">See [store](/mcp/store). Class `news`.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+## `get_headlines`
+
+Recent headlines from every feed, newest first.
+
+<ParamField body="since" type="string | null" default="null">`YYYY-MM-DD` floor on the item's `observed_at` date. A malformed date raises `since must be YYYY-MM-DD`.</ParamField>
+<ParamField body="sources" type="list[string] | null" default="null">Feed names to include. Unknown names raise a tool error listing available feeds.</ParamField>
+<ParamField body="limit" type="integer" default="15">Clamped to 1 to 30.</ParamField>
+
+<ResponseField name="feeds" type="list[string]">Every feed present in the snapshot.</ResponseField>
+<ResponseField name="headlines" type="array">News items.</ResponseField>
+
+```json Example call
 {"name": "news__get_headlines", "arguments": {"since": "2026-11-16", "limit": 10}}
 ```
 
-## Interpretation
+## `get_fed_communications`
 
-Headlines are leads accompanied by short teasers, not full-text research. Tool summaries are cut to 200 characters. Fed communications share a required key, but individual observations have distinct IDs.
+Items whose key is `NEWS:FED` (Federal Reserve press releases, monetary policy statements, speeches), newest first.
 
-Calendar event dates can be in the future while their reference timestamp is the snapshot cutoff. Earnings dates are estimates. OFAC delta dates represent observation by the collector rather than a verified original effective date.
+<ParamField body="limit" type="integer" default="15">Clamped to 1 to 30.</ParamField>
 
-Historical RSS coverage depends on what the feed still returned when collection ran. Inspect manifest notes and actual rows before attributing any measured explanation difference to the news source. No source-ablation result should assume uniform historical coverage.
+<ResponseField name="fed" type="array">News items.</ResponseField>
 
-## Implementation
+All Fed items share the required key `NEWS:FED` but each has its own input ID.
 
-- [`src/aipm/mcp_servers/news.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/mcp_servers/news.py)
+## `get_regulatory`
+
+Federal Register documents, Congress bill actions, and OFAC SDN additions.
+
+<ParamField body="since" type="string | null" default="null">Date floor for documents only. Sanctions are not filtered by `since`.</ParamField>
+<ParamField body="limit" type="integer" default="15">Clamped to 1 to 30, applied separately to each list.</ParamField>
+
+<ResponseField name="documents" type="array">News items from the `federal_register` and `congress` modules.</ResponseField>
+<ResponseField name="sanctions" type="array">`{entity_name, program, action, action_date}` plus envelope (class `reference`).</ResponseField>
+
+## `get_calendar`
+
+Upcoming catalysts from the snapshot date: FOMC meetings, macro releases, Treasury auctions, mega-cap earnings.
+
+<ParamField body="days_ahead" type="integer" default="30">Horizon in days from `as_of`, clamped to 0 to 60.</ParamField>
+
+<ResponseField name="events" type="array">
+  `{event_date, category, title, detail}` plus envelope, at most 30, in date order. Categories: `fomc`, `macro_release`, `treasury_auction`, `mega_cap_earnings`.
+</ResponseField>
+
+Event dates are in the future while `observed_at` is the snapshot cutoff (class `reference`). Earnings dates are estimates.
+
+## Coverage caveats
+
+RSS feeds return recent items only, so a historical snapshot holds what the feed still served at build time. In the committed snapshots, news is mostly Fed and Federal Register items, with wire headlines only in later dates. Inspect `coverage_notes` before attributing any explanation difference to news.

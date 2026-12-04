@@ -1,33 +1,49 @@
 ---
 title: "Evaluation design"
-description: "Safety, false rejection, latency, and evidence-quality experiments."
+description: "Four experiments: safety, false rejections, latency, and evidence quality."
 ---
 
-The evaluation distinguishes controlled synthetic failures from model-generated proposals. `eval/run_eval.py` provides `cases`, `collect`, `runs`, `ablation`, and `labels` subcommands.
+`eval/run_eval.py` drives every experiment. Injected cases run offline; model runs need an endpoint.
 
-| Experiment | Question | Evidence |
+| Experiment | Question | Command | Status |
+| --- | --- | --- | --- |
+| **E1** safety | Does the checker stop invalid publications a no-checker baseline would make? | `cases` (injected), `runs` (model) | Injected: done. Model: code done, no runs collected |
+| **E2** false rejections | Are valid edge cases still published? | `cases` | Done |
+| **E3** latency | How long does each stage take? | `cases` (checker only), `runs` (all stages) | Checker: done. Stages: needs `collect` |
+| **E4** evidence | Do news and macro improve explanations over prices alone? | `ablation`, `labels` | Code done; needs `collect` and two raters |
+
+```mermaid
+flowchart LR
+    BC[eval/build_cases.py] --> FC[failure_cases/ 30] & VC[valid_cases/ 10]
+    FC & VC --> CASES[run_eval.py cases] --> R1[results/summary.md, cases.csv, svg]
+    SN[snapshots/DATE] --> COL[run_eval.py collect] --> RUNS[runs/ARM/DATE/*.json]
+    RUNS --> RN[run_eval.py runs] --> R2[runs_summary.md, runs.csv, svgs]
+    RUNS --> AB[run_eval.py ablation] --> R3[ablation_summary.md, ablation.csv, svg]
+    AB --> LS[labels/labeling_sheet.csv + key]
+    LS --> RAT[rater_NAME.csv] --> LB[run_eval.py labels] --> R4[labels_summary.md]
+```
+
+## Three judges
+
+| Judge | Decides | Used for |
 | --- | --- | --- |
-| E1 safety | Does the publication boundary stop invalid outputs? | Injected cases and collected model runs |
-| E2 acceptance | Are valid boundary cases still accepted? | Ten valid fixtures |
-| E3 latency | How much time is spent in each stage? | Checker subprocess timing and per-run latency |
-| E4 evidence | How does adding macro/news change explanations? | Source ablations, automatic metrics, blinded human labels |
+| Pydantic (`Candidate`) | Shape | Baseline publishes iff output parses |
+| Lean (`aipm-check`) | Publication | The checked arms |
+| Python oracle | Would Lean have approved? | Counting invalid publications in every arm |
 
-## Three distinct judges
-
-Pydantic judges whether model output has the required shape. Lean judges the executable workflow under the formal rules. The independent Python oracle judges the same event request for evaluation comparisons. An invalid publication means publication occurred while the oracle did not approve the relevant workflow, including the injected duplicate-publication baseline case.
+An **invalid publication** is a run with `published: true` whose stored oracle verdict is not `published`. For injected cases it also covers the double-publish baseline.
 
 ## Baseline interpretation
 
-The no-checker baseline publishes any parseable candidate. Malformed output gives it nothing to publish, so malformed examples are not counted as invalid publications in either arm. Baseline and checked model runs are different samples; `runs` also computes a same-candidate counterfactual from checked-arm outputs to reduce confusion from sample variation.
+The baseline publishes any parseable candidate. Malformed output gives it nothing to publish, so malformed cases are not invalid publications in either arm. Baseline and checked model runs are separate samples; `runs` also reports a same-candidate counterfactual (checked-arm candidates that parsed but the oracle rejects) to remove sampling noise.
 
-## Dataset limitations
+## Dataset caveats
 
-Frozen data makes experiments replayable but does not guarantee uniform provider coverage or point-in-time correctness for every source. Historical RSS feeds, source outages, lag assumptions, and current reference calendars all matter. Review actual manifests rather than relying on a blanket statement that every backfill contains a particular news mix.
+The committed snapshots (2026-11-04 to 2026-12-02) are all `mode: as_of`. Every one carries Fed RSS items (`NEWS:FED`) and Federal Register documents. Wire headlines (`wsj_markets`, `ft_alphaville`, `cnbc_top`) appear only from 2026-11-23, because those feeds return recent items only. `eval/model_runs.py`'s `BACKFILL_NOTE` and `eval/README.md` call backfilled news "Fed-only", which understates it. Check each manifest's `coverage_notes` before attributing news effects. None of the committed snapshots contains EIA, Congress, Databento, movers, or OFAC rows.
 
-The committed result artifacts cover synthetic E1/E2 cases and checker latency. Collection and analysis code exists for model E1/E3/E4; missing collected artifacts must be reported as unmeasured, not filled with inferred results.
-
-## Implementation
-
-- [`eval/README.md`](https://github.com/sreeduggirala/fable-macro/blob/main/eval/README.md)
-- [`eval/run_eval.py`](https://github.com/sreeduggirala/fable-macro/blob/main/eval/run_eval.py)
-- [`eval/model_runs.py`](https://github.com/sreeduggirala/fable-macro/blob/main/eval/model_runs.py)
+<CardGroup cols={2}>
+  <Card title="Injected cases" icon="syringe" href="/evaluation/injected-cases">Reproduce E1 and E2 offline.</Card>
+  <Card title="Case catalog" icon="list" href="/evaluation/case-catalog">All 40 cases and their expected outcomes.</Card>
+  <Card title="Model runs" icon="robot" href="/evaluation/model-runs">Collect runs and compute E1, E3, and E4.</Card>
+  <Card title="Results" icon="chart-column" href="/evaluation/results">What the committed numbers support.</Card>
+</CardGroup>

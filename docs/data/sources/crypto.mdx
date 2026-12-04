@@ -1,0 +1,37 @@
+---
+title: "crypto"
+description: "BTC and ETH spot prices, total stablecoin supply, and spot ETF flows."
+---
+
+`src/aipm/ingest/crypto.py` combines three free sources. Crypto data is context: spot coins are not investable, only the `IBIT` and `ETHA` ETFs are.
+
+| | |
+| --- | --- |
+| Server | `prices` |
+| Snapshot file | `crypto.csv` |
+| Key / input ID | `CRYPTO:<metric>:<entity>` / `<key>@<date>` |
+| Class | `daily` |
+| `observed_at` | Next UTC midnight after the date (a daily value is complete at end of its UTC day) |
+
+## Sources
+
+| Function | Upstream | Metric | Entity | Unit |
+| --- | --- | --- | --- | --- |
+| `fetch_coingecko_prices(coin_id, days=30)` | `api.coingecko.com/api/v3/coins/<id>/market_chart` | `price` | `bitcoin`, `ethereum` | `usd` |
+| `fetch_stablecoin_supply()` | `stablecoins.llama.fi/stablecoincharts/all` | `stablecoin_supply` | `total` | `usd` |
+| `fetch_farside_flows(url, prefix)` | `farside.co.uk/btc/`, `/eth/` HTML table | `etf_flow` | `BTC:<ETF>`, `ETH:<ETF>`, `*:TOTAL` | `usd_millions` |
+
+CoinGecko's free tier returns hourly points for 2 to 90 day ranges, so rows collapse to the last point per day. Farside values in parentheses are negative; `-` and blanks are skipped. Farside needs a browser User-Agent.
+
+## Configuration
+
+`crypto.coingecko_ids` (`bitcoin`, `ethereum`) and `crypto.farside.btc_url` / `eth_url`. The builder requests `days = min(365, 30 + days_back)`.
+
+## Failure behavior
+
+Every request uses `with_retries`. CoinGecko and DefiLlama `HTTPError`s are caught with a warning. Any Farside exception (including a restyled page) is caught with a warning. Other errors propagate and mark the module `FAILED`.
+
+## In the snapshot and tools
+
+- Retention: 90 days. `source_url` points at the CoinGecko coin page, DefiLlama endpoint, or Farside page. `provider` records the upstream.
+- Tool: [`get_crypto`](/mcp/prices) returns the latest value per metric and entity with a 7-observation change.

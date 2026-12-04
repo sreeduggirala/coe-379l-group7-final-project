@@ -1,34 +1,103 @@
 ---
 title: "Ingestion pipeline"
-description: "Provider adapters, failure isolation, and the extension contract."
+description: "The module registry, the fetch contract, failure isolation, and how to add a source."
 ---
 
-Each module under `src/aipm/ingest/` exposes `fetch_all_configured() -> pandas.DataFrame`. `REGISTRY` assigns its output domain to prices, news, or macro and imports modules lazily. The snapshot builder's `ROUTES` maps every registered module to its normalizer and output file; a module-level assertion requires registry/route parity.
+Every module under `src/aipm/ingest/` exposes `fetch_all_configured() -> pandas.DataFrame`. `aipm.ingest.REGISTRY` maps each module name to the MCP server that serves its data. Modules are imported lazily (`importlib.import_module`) so a missing optional dependency in one cannot break the others.
+
+```mermaid
+flowchart LR
+    R[REGISTRY<br/>18 modules] --> F[snapshot.fetch_module]
+    F -->|DataFrame| N[ROUTES: normalizer + file]
+    F -.->|exception| CN[coverage_notes: FAILED]
+    N --> CUT[observed_at at or before cutoff]
+    CUT --> T[_trim retention]
+    T --> FE[compute_features]
+    T --> SEL[_select_manifest_rows]
+    FE --> SEL
+    SEL --> W[write_snapshot]
+```
+
+## Registry
+
+| Server | Modules |
+| --- | --- |
+| `prices` | `market_prices`, `market_movers`, `crypto`, `kalshi`, `databento_futures` |
+| `news` | `rss_wires`, `federal_register`, `congress`, `ofac_sanctions`, `calendar` |
+| `macro` | `fred`, `bls`, `eia`, `treasury_fiscal`, `cftc`, `fed_scrapes`, `dealer_positioning`, `gpr` |
+
+`aipm.ingest.fetcher(module)` returns the module's `fetch_all_configured`, or raises `KeyError` for an unknown name. `aipm.snapshot` asserts at import time that `ROUTES` and `REGISTRY` have identical keys.
+
+## Output shapes
+
+Modules return one of five row shapes, matched to a normalizer:
+
+| Shape | Columns | Modules | Normalizer |
+| --- | --- | --- | --- |
+| Price bars | `ticker, source, price_date, open, high, low, close, adj_close, volume` | `market_prices`, `kalshi`, `databento_futures` | `norm_prices` |
+| Series observations | `series_id, source, obs_date, value, vintage_date, metadata` | `fred`, `bls`, `eia`, `treasury_fiscal`, `fed_scrapes`, `dealer_positioning`, `gpr` | `norm_macro` |
+| Headlines | `id, source, title, link, published_at, summary` | `rss_wires`, `federal_register`, `congress` | `norm_news` |
+| Long COT fields | `report_type, market_name, cftc_code, report_date, field_name, value` | `cftc` | `norm_cftc` |
+| Special | metric rows, mover rows, events, sanctions | `crypto`, `market_movers`, `calendar`, `ofac_sanctions` | `norm_crypto`, `norm_movers`, `norm_calendar`, `norm_sanctions` |
+
+`vintage_date` is `"1970-01-01"` unless FRED's ALFRED supplied a first-release date.
 
 ## Collection flow
 
-1. Select modules with `--only` and `--skip`.
-2. Fetch each selected module sequentially. Some providers internally combine several requests.
-3. Catch module-level exceptions and add a coverage note instead of stopping all collection.
-4. Normalize returned rows, assign observation times and identities, filter by cutoff, and trim history.
-5. Compute features and write files plus manifest.
+<Steps>
+  <Step title="Select modules">
+    `--only` and `--skip` take comma-separated registry names. Unknown names fail argument parsing.
+  </Step>
+  <Step title="Fetch sequentially">
+    `fetch_module(module, as_of, live)` calls each module with lookbacks sized to reach past `as_of` (see below). Each result is noted as `"<module>: ok (<n> rows)"` or `"ok (no rows)"`.
+  </Step>
+  <Step title="Isolate failures">
+    Any exception becomes `"<module>: FAILED: <first line, max 200 chars>"` in `coverage_notes`. The remaining modules still run.
+  </Step>
+  <Step title="Build">
+    `build_snapshot()` normalizes, filters by cutoff, trims, computes features, and selects citable inputs. It is pure: no network, no disk.
+  </Step>
+  <Step title="Write">
+    `write_snapshot()` replaces the date directory's files and writes the manifest, data files, and `features.json`.
+  </Step>
+</Steps>
 
-An `ok (0 rows)` collection is not evidence of complete coverage. Missing credentials, stale upstream feeds, parsing changes, and a historical cutoff can all produce an empty usable dataset. Inspect counts and required keys, not only the process exit code.
+## Lookbacks requested by `fetch_module`
 
-## Retry helper
+`days_back` is the number of days from `as_of` to today (0 for live).
 
-`with_retries(fn, attempts=3, backoff=1.0, label='')` retries requests connection errors, timeouts, and HTTP 429/500/502/503/504 with exponential delays. Default waits are one and two seconds. Other HTTP 4xx failures fail immediately. It applies where fetchers wrap calls explicitly; it is not a universal network middleware or a global rate limiter.
+| Module | Call |
+| --- | --- |
+| `market_prices` | `fetch_all_configured(period="2y")` |
+| `fred` | `observation_start = as_of - 5 years`, `as_of` (None if live), `vintaged=True` |
+| `bls` | `start_year = as_of.year - 5` |
+| `treasury_fiscal` | `fetch_auction_results(days_back=120 + days_back)` and `fetch_debt_outstanding(days_back=30 + days_back)` |
+| `cftc` | `weeks_back = 26 + days_back // 7 + 1` |
+| `crypto` | `days = min(365, 30 + days_back)` |
+| `federal_register` | `published_lte = as_of` (None if live), `per_page=50` |
+| All others | `fetch_all_configured()` with module defaults |
 
-## Historical requests
+<Warning>
+`ok (0 rows)` is not evidence of coverage. Missing keys, stale feeds, layout changes, and historical cutoffs can all yield an empty dataset with exit code 0. Check `coverage_notes` and the required keys in the manifest.
+</Warning>
 
-The builder expands lookbacks for the target date. Examples include two years of market prices, five years of macro history, a wider CFTC window, and FRED vintage-aware requests. Not every provider supports historical vintages: the presence of `--as-of` does not make current calendar estimates or revised source histories fully point-in-time.
+## Failure behavior inside modules
+
+Most modules catch `requests.HTTPError` per series or feed, print a `WARNING`, and continue with the rest. Modules that require a key either raise (`fred`, `eia` via `require_env`) or print a skip message and return an empty frame (`congress`, `databento_futures`). Network calls are wrapped in [`with_retries`](/data/resilience) except where noted on each [source page](/data/sources).
 
 ## Adding a source
 
-Implement a fetcher with stable output columns and tests using recorded/mock responses. Add it to `REGISTRY`, then supply a normalizer and `ROUTES` entry. Choose a source timestamp or documented lag rule, freshness class, unique input IDs, source URLs, and a retained-history policy. Update the relevant MCP view and [source catalog](/data/sources). Test failure isolation, missing data, timezone behavior, and rows that fall just beyond the cutoff.
-
-## Implementation
-
-- [`src/aipm/ingest/__init__.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/ingest/__init__.py)
-- [`src/aipm/resilience.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/resilience.py)
-- [`src/aipm/snapshot.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/snapshot.py)
+<Steps>
+  <Step title="Write the fetcher">
+    Add `src/aipm/ingest/<name>.py` with `fetch_all_configured()` returning one of the shapes above. Wrap HTTP calls in `with_retries` and read settings from `load_sources()`.
+  </Step>
+  <Step title="Register and route">
+    Add the module to `REGISTRY` and to `ROUTES` in `snapshot.py` with a normalizer and file name.
+  </Step>
+  <Step title="Decide timing">
+    Pick a source timestamp or add a `LagRule` in `_LAG_RULES`. Never use fetch time for economic data. See [timestamps](/data/timestamps).
+  </Step>
+  <Step title="Expose and document">
+    Add labels or views to the relevant MCP server, a config block in `sources.yaml`, a test using `responses` mocks, and a source page here.
+  </Step>
+</Steps>

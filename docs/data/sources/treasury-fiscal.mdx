@@ -1,0 +1,31 @@
+---
+title: "treasury_fiscal"
+description: "Treasury auction results and total public debt outstanding from FiscalData."
+---
+
+`src/aipm/ingest/treasury_fiscal.py` reads `https://api.fiscaldata.treasury.gov/services/api/fiscal_service`. No key is needed. The endpoint paths are hard-coded; the `treasury_fiscal.endpoints` block in `sources.yaml` is documentation only.
+
+| | |
+| --- | --- |
+| Server | `macro` |
+| Snapshot file | `macro.csv` |
+| Class | Inferred; auctions are irregular |
+
+## Series
+
+| Function | Endpoint | Series ID | `metadata` | Lag rule |
+| --- | --- | --- | --- | --- |
+| `fetch_auction_results(days_back=120)` | `v1/accounting/od/auctions_query`, `auction_date` since `days_back` | `TREASURY:AUCTION:<term>:high_yield`, `TREASURY:AUCTION:<term>:bid_to_cover_ratio` | CUSIP | Same day, 18:00 New York |
+| `fetch_debt_outstanding(days_back=30)` | `v2/accounting/od/debt_to_penny`, `record_date` since `days_back` | `TREASURY:DEBT_OUTSTANDING` | none | Next business day |
+
+`<term>` is `security_term` with spaces replaced by underscores (for example `13-Week`). Auctions with neither `high_yield` nor `bid_to_cover_ratio` (not yet settled) are skipped. The builder widens both windows by `days_back` from today to the as-of date.
+
+## Special handling
+
+- Several auctions of one term can fall in a month, so `norm_macro` falls back to date-level periods when month labels collide.
+- `macro_features` skips `TREASURY:AUCTION*` because the series is irregular.
+- `list_series` hides auctions; `get_liquidity` returns the 16 most recent auction rows plus `TREASURY:DEBT_OUTSTANDING`.
+
+`fetch_all_configured()` does not catch errors itself; an exception marks the module `FAILED`.
+
+Tool: [`get_liquidity`](/mcp/macro).

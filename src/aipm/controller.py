@@ -82,7 +82,8 @@ SOURCE_DESCRIPTIONS = {
     "macro": "macro and rates series, CFTC positioning, funding liquidity",
 }
 SOURCE_SURVEY = {
-    "prices": "price trends and volatility across asset classes",
+    "prices": "price trends and volatility across asset classes (one list_assets call with no group "
+              "returns the whole universe)",
     "news": "Fed communications and other news",
     "macro": "rates, inflation and labor data, and positioning or liquidity",
 }

@@ -1,0 +1,35 @@
+---
+title: "cftc"
+description: "Commitments of Traders positioning from CFTC's public Socrata datasets."
+---
+
+`src/aipm/ingest/cftc.py` queries `https://publicreporting.cftc.gov/resource/<id>.json`. No key is needed.
+
+| | |
+| --- | --- |
+| Server | `macro` |
+| Snapshot file | `positioning.csv` |
+| Key / input ID | `CFTC:<report_type>:<cftc_code>` / `<key>@<report_date>` |
+| Class | `weekly` |
+| `observed_at` | `report_date + 3 days` at 18:00 New York (Tuesday positions, Friday release) |
+| Source URL | `https://publicreporting.cftc.gov/resource/<resource id>.json` |
+
+## Configuration
+
+| `reports` key | Socrata ID | Trader categories |
+| --- | --- | --- |
+| `legacy_futures_only` | `6dca-aqww` | Noncommercial, commercial |
+| `disaggregated_futures_only` | `72hh-3qpy` | Producer/merchant, swap, managed money |
+| `tff_futures_and_options` | `yw9f-hn96` | Dealer, asset manager, leveraged money |
+
+`markets` holds 18 `market_and_exchange_names` prefixes: `WTI-PHYSICAL`, `GOLD -`, `SILVER`, `COPPER- #1`, `S&P 500 Consolidated`, `NASDAQ-100 Consolidated`, `USD INDEX`, `EURO FX -`, `JAPANESE YEN -`, `UST 10Y NOTE`, `UST 2Y NOTE`, `UST BOND`, `NAT GAS NYME`, `PLATINUM`, `PALLADIUM`, `CORN`, `WHEAT`, `SOYBEANS`.
+
+## Behavior
+
+`fetch_report(report_type, resource_id, markets, weeks_back=26)` issues one SoQL query per report (`starts_with` per market, `$limit=5000`) and returns a long frame: `report_type, market_name, cftc_code, report_date, field_name, value` for every numeric field. `fetch_all_configured(weeks_back=26)` catches `HTTPError` per report. The builder requests `26 + days_back // 7 + 1` weeks.
+
+## Normalization
+
+`norm_cftc` keeps only `open_interest_all` and `<category>_positions_(long|short)[_all]` fields for categories `noncomm`, `comm`, `prod_merc`, `swap`, `m_money`, `dealer`, `asset_mgr`, `lev_money`. It pivots to one wide row per report, market, and date. Retention is 26 weeks.
+
+Tool: [`get_positioning`](/mcp/macro) derives net (long minus short) and week-over-week change per category.

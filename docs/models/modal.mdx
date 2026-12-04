@@ -1,50 +1,84 @@
 ---
 title: "Modal and vLLM deployment"
-description: "The reference Qwen3-8B GPU service and its lifecycle."
+description: "deploy/vllm_qwen.py: the reference Qwen3-8B GPU endpoint, its settings, and lifecycle."
 ---
 
-`deploy/vllm_qwen.py` declares a Modal app named `aipm-vllm-qwen3`. It serves `Qwen/Qwen3-8B` with vLLM `0.34.0` in a CUDA 12.8.1 Ubuntu 22.04 image with Python 3.12.
+`deploy/vllm_qwen.py` defines Modal app `aipm-vllm-qwen3`, which serves `Qwen/Qwen3-8B` with vLLM's OpenAI-compatible server. The controller reaches it through the generic [model client](/models/client), so any other compatible endpoint is a drop-in replacement.
 
-## Setup and deployment
+## Setup and deploy
 
-```bash
-uv run modal setup
-uv run modal secret create aipm-vllm VLLM_API_KEY=YOUR_GENERATED_SECRET
-uv run modal deploy deploy/vllm_qwen.py
-```
+<Steps>
+  <Step title="Authenticate Modal">
+    ```bash
+    uv run modal setup
+    ```
+  </Step>
+  <Step title="Create the secret">
+    ```bash
+    uv run modal secret create aipm-vllm VLLM_API_KEY=$(openssl rand -hex 24)
+    ```
+    Optionally add `HF_TOKEN=<token>` to avoid anonymous Hugging Face rate limits on the first download.
+  </Step>
+  <Step title="Deploy">
+    ```bash
+    uv run modal deploy deploy/vllm_qwen.py
+    ```
+    Deploying starts nothing until the first request. Modal prints a URL of the form `https://<workspace>--aipm-vllm-qwen3-serve.modal.run`.
+  </Step>
+  <Step title="Configure and check">
+    ```dotenv .env
+    LLM_BASE_URL=https://<workspace>--aipm-vllm-qwen3-serve.modal.run/v1
+    LLM_MODEL=Qwen/Qwen3-8B
+    LLM_API_KEY=<the VLLM_API_KEY value>
+    ```
+    ```bash
+    uv run python scripts/llm_smoke.py
+    ```
+  </Step>
+</Steps>
 
-Use a generated private secret in place of the placeholder. Configure the returned URL with `/v1` appended, `LLM_MODEL=Qwen/Qwen3-8B`, and the matching credential in `.env`.
+## Lifecycle commands
 
-```bash
-uv run python scripts/llm_smoke.py
-uv run modal run deploy/vllm_qwen.py
-uv run modal app stop aipm-vllm-qwen3
-```
+| Command | Effect |
+| --- | --- |
+| `uv run modal deploy deploy/vllm_qwen.py` | Deploy or update the app |
+| `uv run modal run deploy/vllm_qwen.py` | Run the `warmup` entrypoint: start a container (billed) and poll `/health` every 10 s for up to 20 minutes, then print `ready: <url>/v1` |
+| `uv run modal app stop aipm-vllm-qwen3` | Stop the app |
 
-The middle command warms the service by polling `/health`; it starts billed GPU work. The final command stops the app.
-
-## Deployment settings in code
+## Settings in code
 
 | Setting | Value |
 | --- | --- |
-| GPU | `AIPM_GPU`, default `A10G` |
-| Maximum containers | 1 |
-| Concurrent inputs | 32 |
-| Idle scale-down | 300 seconds |
-| Function timeout | 3,600 seconds |
-| Startup timeout | 1,200 seconds |
-| Model context | 16,384 tokens |
-| GPU memory utilization | 0.92 |
-| Persistent volumes | Hugging Face and vLLM caches |
+| Image | `nvidia/cuda:12.8.1-devel-ubuntu22.04` with Python 3.12, `vllm==0.34.0`, `huggingface_hub` |
+| GPU | `AIPM_GPU` at deploy time, default `A10G` (the docstring suggests `L4` or `L40S` as alternatives) |
+| Volumes | `huggingface-cache` at `/root/.cache/huggingface`, `vllm-cache` at `/root/.cache/vllm` |
+| Secret | `aipm-vllm` |
+| `max_containers` | 1 |
+| `@modal.concurrent(max_inputs=...)` | 32 |
+| `scaledown_window` | 300 s (idle shutdown) |
+| Function `timeout` | 3,600 s |
+| Web server `startup_timeout` | 1,200 s |
+| Port | 8000 |
 
-The image installs the pinned vLLM package. Model weights and compilation caches persist in Modal volumes to reduce repeat startup work. Optional `HF_TOKEN` can be included in the secret for model downloads.
+## `vllm serve` flags
 
-## Serving flags
+`vllm_command()` builds the invocation; `tests/test_llm.py` checks it.
 
-The command enables automatic tool choice with the `hermes` tool-call parser and `qwen3` reasoning parser. API-key authentication is mandatory in `serve()`. The deployment fails if `VLLM_API_KEY` is absent. The controller normally disables thinking per request using the default `chat_template_kwargs` control.
+| Flag | Value | Why |
+| --- | --- | --- |
+| `--served-model-name` | `Qwen/Qwen3-8B` | Must match `LLM_MODEL` |
+| `--max-model-len` | 16384 | Matches `LLM_CONTEXT_TOKENS`; fits the KV cache on a 24 GB card |
+| `--gpu-memory-utilization` | 0.92 | |
+| `--enable-auto-tool-choice --tool-call-parser hermes` | | Parse Qwen3's Hermes-style tool calls into `tool_calls` |
+| `--reasoning-parser qwen3` | | Move `<think>` output to the `reasoning` field |
+| `--api-key` | `$VLLM_API_KEY` | `serve()` raises if the secret is missing |
 
-GPU billing and provider availability are external to the repository. Consult current Modal pricing before running a batch; this documentation does not freeze hourly prices or cold-start benchmarks.
+The client disables thinking per request through the default `chat_template_kwargs` control.
 
-## Implementation
+## Cost and cold starts
 
-- [`deploy/vllm_qwen.py`](https://github.com/sreeduggirala/fable-macro/blob/main/deploy/vllm_qwen.py)
+Modal bills per second while a container runs. The first start downloads about 16 GB of weights into the volume; later cold starts load from it. The docstring's hourly prices are snapshots from when it was written; check Modal's current pricing before a batch. The [evaluation README](/evaluation/model-runs) estimates 80 runs at 1 to 2 minutes each on one GPU.
+
+<Warning>
+`warmup` and any request start billed GPU time. Stop the app when finished.
+</Warning>

@@ -1,0 +1,36 @@
+---
+title: "federal_register"
+description: "Rules and notices from macro-relevant agencies, filtered by policy terms."
+---
+
+`src/aipm/ingest/federal_register.py` queries `https://www.federalregister.gov/api/v1/documents.json`. It is free, needs no key, and supports a publication-date cap, so it is one of the few news sources that reconstructs history well.
+
+| | |
+| --- | --- |
+| Server | `news` |
+| Snapshot file | `news.jsonl` |
+| Key / input ID | `NEWS:federal_register` / `NEWS:federal_register:<12-hex>` |
+| Class | `news` |
+| `observed_at` | `publication_date` at 00:00 America/New_York |
+
+## Configuration
+
+- `federal_register.agencies`: `treasury-department`, `foreign-assets-control-office`, `trade-representative-office-of-united-states`, `federal-reserve-system`, `securities-and-exchange-commission`, `commodity-futures-trading-commission`, `industry-and-security-bureau`.
+- `federal_register.terms`: `sanctions`, `tariff`, `Section 301`, `export control`, `debt limit`.
+
+## Functions
+
+`fetch_documents(agencies, terms, per_page=20, published_lte=None)`:
+
+- Joins terms with ` | ` (the API's OR operator), quoting multi-word terms. A literal `OR` would be searched as a word.
+- With `published_lte`, adds `conditions[publication_date][lte]` and `order=newest`.
+- Titles become `[<agency name>] <title>`, preferring an agency that matched the filter over the first co-listed one.
+- Emits `id` (sha1 of the document number), `source`, `title`, `link` (`html_url`), `published_at`, `summary` (`abstract`).
+
+`fetch_all_configured(published_lte=None, per_page=20)` catches `HTTPError` with a warning. The snapshot builder passes `published_lte=as_of` for historical snapshots and `per_page=50`.
+
+## Tools
+
+[`get_headlines`](/mcp/news) (feed `federal_register`) and [`get_regulatory`](/mcp/news), which selects documents from this module and `congress`.
+
+Documents are context, not legal interpretation. Agency slugs must come from `/api/v1/agencies.json`.

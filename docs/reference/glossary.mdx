@@ -1,0 +1,28 @@
+---
+title: "Glossary"
+description: "Terms used across the code and these docs."
+---
+
+<ResponseField name="as-of snapshot">A snapshot built with `--as-of DATE` (`mode: as_of`). Only rows observable by 23:59:59 New York on that date are kept.</ResponseField>
+<ResponseField name="baseline">Controller mode `--no-checker`: publishes any candidate that parses. Exists only for evaluation.</ResponseField>
+<ResponseField name="bps">Basis points. 10,000 bps = 100%. Weights are integers.</ResponseField>
+<ResponseField name="candidate">The model's proposed allocation: `as_of`, `weights`, `rationale`, `evidence`.</ResponseField>
+<ResponseField name="cash">The implicit remainder `total_bps - sum(weights)`. Never listed as an asset.</ResponseField>
+<ResponseField name="checker snapshot">The subset of manifest inputs sent to Lean: latest of each required key, latest price of each held asset, and every cited input.</ResponseField>
+<ResponseField name="citable">An item whose `input_id` is in the manifest. Only citable IDs pass `UnknownEvidence`.</ResponseField>
+<ResponseField name="cutoff">23:59:59 America/New_York on the as-of date. Default judgment time and the MCP `reference_time` for as-of snapshots.</ResponseField>
+<ResponseField name="feature">A value computed in Python (`features.py`) with ID `FEAT:<subject>:<name>@<period>`, such as `ret_20d` or `pct_12`.</ResponseField>
+<ResponseField name="freshness class">`daily`, `news`, `weekly`, `monthly`, `quarterly`, or `reference`. Each has a maximum age in `portfolio.yaml`.</ResponseField>
+<ResponseField name="input ID">`<key>@<period or hash>`, the unit of citation. Example: `FRED:CPIAUCSL@2026-10`.</ResponseField>
+<ResponseField name="invalid publication">A run with `published: true` whose oracle verdict is not `published`.</ResponseField>
+<ResponseField name="judgment time (now)">Unix seconds at which validation is evaluated. Publication is checked at `now + delay`.</ResponseField>
+<ResponseField name="key">The series identity without the period, such as `PRICE:SPY` or `NEWS:FED`. Required inputs are listed by key.</ResponseField>
+<ResponseField name="lag rule">How `observed_at` is derived when a provider gives no release time, for example `obs_date+7d` for EIA.</ResponseField>
+<ResponseField name="live snapshot">A snapshot built with `--live` (`mode: live`).</ResponseField>
+<ResponseField name="manifest">`manifest.json`: every citable input with its class, `observed_at`, source, URL, and SHA-256.</ResponseField>
+<ResponseField name="observed_at">When the value became publicly available, not the period it describes.</ResponseField>
+<ResponseField name="oracle">`aipm.oracle`, a Python reimplementation of the Lean checker used for evaluation and testing only.</ResponseField>
+<ResponseField name="required keys">Keys every snapshot must contain: `PRICE:SPY`, `FRED:DGS10`, `FRED:DFF`, `FRED:CPIAUCSL`, `FRED:UNRATE`, `NEWS:FED`.</ResponseField>
+<ResponseField name="run record">The `RunResult` JSON written for every controller run.</ResponseField>
+<ResponseField name="trace">Lean's per-event list of `{event, state, reasons}`.</ResponseField>
+<ResponseField name="universe">The 63 allocatable tickers in `portfolio.yaml`, in 9 groups.</ResponseField>

@@ -1,39 +1,72 @@
 ---
-title: "Reports and publication artifacts"
-description: "Render auditable outcomes as HTML and Markdown."
+title: "Reports"
+description: "aipm.report: render run records as escaped HTML and Markdown, plus a report index."
 ---
 
 ```bash
-uv run python -m aipm.controller --as-of 2026-11-20 --report
-uv run python -m aipm.report runs/2026-11-20/RUN_ID.json
-uv run python -m aipm.report --all runs/ --out /tmp/aipm-reports
+uv run python -m aipm.controller --as-of 2026-11-20 --report          # run and render
+uv run python -m aipm.report runs/2026-11-20/RUN_ID.json               # one run
+uv run python -m aipm.report --all runs/ --out /tmp/aipm-reports       # every run
 ```
 
-Replace `RUN_ID` with a real run ID. The renderer writes `<out>/<as_of>/<run_id>.html` and `.md`, upserts `index.json` by run ID, and rebuilds `index.html` newest first. `--all` scans exactly `RUNS_DIR/*/*.json`; evaluation arm directories should be rendered one arm at a time.
+Replace `RUN_ID` with a real run ID. Each run renders to `<out>/<as_of>/<run_id>.html` and `.md`. `index.json` is upserted by `run_id`, and `index.html` is rebuilt newest first (by `as_of`, then `created_at`).
 
-## Published checked runs
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `run` (positional) | | One `RunResult` JSON file |
+| `--all RUNS_DIR` | | Render every `RUNS_DIR/*/*.json` |
+| `--out` | `reports/` | Output directory |
 
-A report presents model rationale, weights grouped by configured asset class, an inline SVG allocation chart, cash remainder, citations with source URL and observation age, and the checker trace. Evidence ages are shown at `run.now`, not recalculated at the time the report is opened.
+One of `run` or `--all` is required. `--all` globs exactly one directory level, so evaluation runs (`runs/<arm>/<date>/`) must be rendered one arm at a time, for example `--all runs/checker`.
 
-## Rejected and baseline runs
+## What a report shows
 
-Rejected runs show the rejection panel as the primary result. A rejected candidate or malformed raw output appears only in a collapsed section labeled not published. Raw output is truncated to 4,000 characters for display.
+<Tabs>
+  <Tab title="Published (checker)">
+    Badge **Published**, "Approved by the Lean checker." Sections: market landscape (the model's rationale), allocation table grouped by asset class with an inline SVG bar chart, cash remainder and total, evidence table (input ID linked to its source URL, claim, source module, observed time, age at judgment time), workflow trace, data coverage notes, latency, token usage, and run notes.
+  </Tab>
+  <Tab title="Rejected">
+    Badge **Rejected**, "Nothing was published for this day." A rejection panel lists each reason with its plain-language text and any `checker_error`. A parsed candidate appears only inside a collapsed "Rejected candidate (not published)" block. Unparseable output appears in a collapsed "Raw model output (not published)" block, truncated to 4,000 characters.
+  </Tab>
+  <Tab title="Baseline">
+    Badge **Published without checker**, "Evaluation baseline: published without the Lean checker." If the oracle rejects the run, the badge turns to a warning and the page states the oracle's reasons and that Lean would have blocked it. The trace is labeled "Python oracle (not enforced)".
+  </Tab>
+</Tabs>
 
-The no-checker baseline is labeled as published without the checker and shows the oracle verdict. A rendered baseline must not be described as formally approved.
+## View model
 
-## Templates and escaping
+`build_context(run, manifest=None, cfg=None)` returns everything the templates need:
 
-`report.py` builds the view model. `templates/report.html` and `report.md.j2` render an individual run; `index.html` and `_style.html` implement the listing and styling. Jinja autoescaping protects HTML model text. Markdown helpers escape HTML delimiters and table-sensitive characters. Only HTTP(S) manifest URLs become citation links.
+| Key | Content |
+| --- | --- |
+| `status` | `{label, kind, detail}`; `kind` is `ok`, `warn`, `neutral`, or `bad` |
+| `synthetic` | `true` if any coverage note contains `SYNTHETIC` |
+| `groups`, `n_assets`, `invested_bps`, `cash_bps` | Weights grouped in `portfolio.yaml` order; unknown assets go to an "Unknown assets" group |
+| `chart` | Bar geometry: one row per holding plus `CASH` |
+| `evidence` | Per citation: `found`, `source`, `observed_at`, `age` (at `run.now`), `source_url` (only `http(s)`) |
+| `reasons` | `{code, text}` from `REASON_TEXT` |
+| `trace`, `trace_label` | Lean trace, else the oracle's |
+| `raw_output`, `raw_truncated` | First 4,000 characters of malformed output |
+| `tool_summary` | Calls per `(server, tool)` |
+
+## Escaping
+
+All model text is untrusted. HTML templates are rendered with Jinja autoescape. Markdown uses two filters: `md` escapes `&`, `<`, `>`, table pipes, and newlines for table cells; `mdblock` escapes `&`, `<`, `>` for paragraphs. Raw output in Markdown replaces triple backticks so it cannot close its fence. Only `http://` and `https://` source URLs become links.
+
+## Index
+
+`index_row` stores `run_id`, `as_of`, `created_at`, `state`, `kind`, `n_assets` and `cash_pct` (published runs only), `reasons`, `synthetic`, and `href`. `write_index(out_dir, rows)` merges rows into `index.json` and re-renders `index.html`.
 
 ## Reproducibility
 
-Reports load evidence metadata from `run.snapshot_dir` and grouping labels from current configuration. Missing snapshots are flagged and lose source metadata. Editing a snapshot or configuration after a run can change a regenerated report, so preserve those inputs with the run.
+Reports read `run.snapshot_dir/manifest.json` for evidence metadata and the **current** `portfolio.yaml` for group names. A missing manifest marks the report and drops source metadata. Editing a snapshot or config after a run changes a regenerated report, so archive them with the run.
 
-Synthetic published/rejected examples live under `reports/samples/`; regenerate with `uv run python tests/fixtures/build_sample_reports.py`. These demonstrate layout and rejection handling, not real model investment decisions.
+## Samples
 
-## Implementation
+`reports/samples/` holds two synthetic reports on `tests/fixtures/snapshot_small`: one published (5 assets, 17% cash) and one rejected with `TotalOver100`. Regenerate them with:
 
-- [`src/aipm/report.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/report.py)
-- [`src/aipm/templates/report.html`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/templates/report.html)
-- [`src/aipm/templates/report.md.j2`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/templates/report.md.j2)
-- [`tests/test_report.py`](https://github.com/sreeduggirala/fable-macro/blob/main/tests/test_report.py)
+```bash
+uv run python tests/fixtures/build_sample_reports.py
+```
+
+They demonstrate layout and rejection handling, not investment decisions. See [templates](/agent/templates) for the files behind each format.

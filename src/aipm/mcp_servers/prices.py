@@ -48,9 +48,9 @@ def build_server(snapshot_dir: Path | str | None = None) -> MCPServer:
 
     @server.tool(structured_output=False)
     def list_assets(group: str | None = None) -> str:
-        """The allocatable universe by asset-class group, with each asset's latest close
-        and 1/5/20-day returns. Optional `group` filters to one group
-        (e.g. us_sectors, industries_themes, commodities, crypto)."""
+        """The whole allocatable universe by asset-class group in one reply, with each
+        asset's latest close and 1/5/20-day returns and 20-day volatility (percent).
+        Call it once with no group; `group` (e.g. us_sectors, commodities) only filters."""
         groups = universe.groups
         if group is not None and group not in groups:
             raise ToolError(f"unknown group {group!r}; groups: {', '.join(groups)}")
@@ -59,13 +59,22 @@ def build_server(snapshot_dir: Path | str | None = None) -> MCPServer:
             if group and gname != group:
                 continue
             for t, name in g.assets.items():
-                feats = {f["name"]: f["value"] for f in _feature_items(store, t, FEATURE_SUMMARY)}
+                # 2 decimals of a percent is basis-point precision, and it keeps the whole
+                # universe under the controller's per-reply limit (MAX_TOOL_CHARS).
+                feats = {f["name"]: num(f["value"], 2)
+                         for f in _feature_items(store, t, FEATURE_SUMMARY)}
                 latest = _latest_price(store, t)
                 out.setdefault(gname, []).append({
                     "ticker": t, "name": name, "close": latest["close"] if latest else None,
                     "price_input_id": latest["input_id"] if latest else None,
                     "stale": latest["stale"] if latest else True, **feats})
-        return dumps({**store.header(), "feature_ids": "FEAT:<ticker>:<name>@<date>", "groups": out})
+        # A real id, not one built from as_of: live snapshots date features to the last close.
+        example = next((f["input_id"] for a in out.values() for row in a
+                        for f in store.features_by_subject.get(row["ticker"], [])
+                        if f["name"] == "ret_5d"), None)
+        hint = "cite a return as FEAT:<ticker>:<name>@<date>"
+        return dumps({**store.header(), "groups": out,
+                      "feature_ids": f"{hint}, e.g. {example}" if example else hint})
 
     @server.tool(structured_output=False)
     def get_prices(ticker: str, lookback: int = 20) -> str:

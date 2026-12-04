@@ -1,34 +1,100 @@
 ---
-title: "Prices tool reference"
-description: "Seven tools for portfolio prices, features, and market context."
+title: "Prices server"
+description: "Seven tools for the investable universe, price features, market context, crypto, and prediction markets."
 ---
 
-| Tool | Parameters | Result / behavior |
-| --- | --- | --- |
-| `list_assets` | `group: str \| None = None` | Configured investable assets, grouped names, latest price and freshness |
-| `get_prices` | `ticker: str`, `lookback: int = 20` | Price history and latest-price metadata; lookback clamped to 1–260 |
-| `get_features` | `ticker: str` | Python-computed features for the subject |
-| `get_market_context` | None | Nonportfolio tickers with latest level and selected returns; excludes Kalshi tickers |
-| `get_movers` | None | Snapshot day's gainers/losers, or a note when absent |
-| `get_crypto` | None | Latest metric/entity observations and optional seven-observation changes; at most 40 items |
-| `get_prediction_markets` | None | Curated Kalshi probabilities with comparison five observations earlier when available |
+`aipm.mcp_servers.prices` (MCP name `aipm-prices`). Instructions sent to the client: cite the `input_id` of any number used and prefer `FEAT:*` IDs for returns and volatility.
 
-## Example call
+Every reply starts with `snapshot_id`, `as_of`, and `reference_time`. Freshness fields (`input_id`, `observed_at`, `age_d`, `stale`, `citable`) follow the [store envelope](/mcp/store).
 
-The model-facing name is namespaced, but the MCP name itself is `get_prices`:
+<Note>
+Context tickers, futures, Kalshi markets, and spot coins appear in tool output but are not holdable. Only `list_assets` tickers can be weighted.
+</Note>
 
-```json
+## `list_assets`
+
+The whole allocatable universe by group in one reply, with each asset's latest close and summary features. Call it once with no group; `group` only filters.
+
+<ParamField body="group" type="string | null" default="null">
+  One group key from `config/portfolio.yaml` (for example `us_sectors`, `industries_themes`, `commodities`, `crypto`). Unknown groups raise a tool error listing valid groups.
+</ParamField>
+
+<ResponseField name="groups" type="object">
+  Group key to a list of assets.
+  <Expandable title="asset">
+    <ResponseField name="ticker" type="string" />
+    <ResponseField name="name" type="string" />
+    <ResponseField name="close" type="number | null">Latest close.</ResponseField>
+    <ResponseField name="price_input_id" type="string | null">ID of the latest price row.</ResponseField>
+    <ResponseField name="stale" type="boolean">`true` if stale or no price exists.</ResponseField>
+    <ResponseField name="ret_1d, ret_5d, ret_20d, vol_20d" type="number">Feature values in percent, rounded to 2 decimals, when available.</ResponseField>
+  </Expandable>
+</ResponseField>
+<ResponseField name="feature_ids" type="string">Citation hint with a real feature ID from the snapshot as the example, for example `cite a return as FEAT:<ticker>:<name>@<date>, e.g. FEAT:SPY:ret_5d@2026-11-20`. Live snapshots date features to the last close, so the example's date can be earlier than `as_of`.</ResponseField>
+
+Rounding to 2 decimals keeps the full 63-asset reply under the controller's 12,000-character limit.
+
+## `get_prices`
+
+Daily closes for one ticker, newest last. Works for universe and context tickers (`^VIX`, `CL=F`, `DX-Y.NYB`, `KALSHI:...`).
+
+<ParamField body="ticker" type="string" required>Exact ticker as stored in `prices.csv`. No match raises `no prices for '<t>' in this snapshot`.</ParamField>
+<ParamField body="lookback" type="integer" default="20">Trading days, clamped to 1 to 260.</ParamField>
+
+<ResponseField name="ticker" type="string" />
+<ResponseField name="latest" type="object">`ticker`, `date`, `close`, plus the full freshness envelope.</ResponseField>
+<ResponseField name="rows" type="array">`{input_id, date, close, citable}` per day. Only manifest rows are citable; older history is context.</ResponseField>
+
+```json Example call
 {"name": "prices__get_prices", "arguments": {"ticker": "SPY", "lookback": 5}}
 ```
 
-Use `list_assets` to discover allowed holdings and `get_market_context` for additional context. Context tickers, futures, prediction markets, and spot coins do not become allowed holdings merely because a tool returns them.
+## `get_features`
 
-`get_features` can fail if history is insufficient to compute features. `get_prices` reports an unknown/unavailable ticker rather than inventing prices. Check `citable` on history rows. For a return or volatility claim, cite the provided feature ID where available instead of a raw price ID that does not itself express that calculation.
+All Python-computed features for one subject: `ret_1d`, `ret_5d`, `ret_20d`, `vol_20d`, `drawdown_252d`, `zscore_60d`.
 
-## Units
+<ParamField body="ticker" type="string" required>Feature subject. No features raises a tool error.</ParamField>
 
-Price features report returns and annualized volatility in percent. Kalshi prices are presented as 0–100 implied-probability values. Crypto units are returned per metric, and flows use source-specific units. The controller may truncate large tool replies to 12,000 characters, so query narrowly.
+<ResponseField name="features" type="array">`{name, value, description}` plus the freshness envelope for each feature ID.</ResponseField>
 
-## Implementation
+## `get_market_context`
 
-- [`src/aipm/mcp_servers/prices.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/mcp_servers/prices.py)
+Latest level and `ret_1d`, `ret_5d`, `ret_20d` for every ticker in `prices.csv` outside the universe, excluding `KALSHI:*`. No parameters.
+
+<ResponseField name="context" type="array">Latest-price object (with envelope) merged with available return features.</ResponseField>
+
+## `get_movers`
+
+Top gainers and losers for the snapshot day. No parameters.
+
+<ResponseField name="movers" type="array">`{direction, rank, ticker, name, pct_change}` plus envelope.</ResponseField>
+<ResponseField name="note" type="string | null">`no movers in this snapshot (historical snapshots have none)` when empty.</ResponseField>
+
+## `get_crypto`
+
+Latest value per `(metric, entity)` from `crypto.csv`, at most 40 items. No parameters.
+
+<ResponseField name="crypto" type="array">
+  <Expandable title="item">
+    <ResponseField name="metric" type="string">`price`, `stablecoin_supply`, or `etf_flow`.</ResponseField>
+    <ResponseField name="entity" type="string">`bitcoin`, `ethereum`, `total`, `BTC:<ETF>`, `ETH:<ETF>`.</ResponseField>
+    <ResponseField name="date" type="string" />
+    <ResponseField name="value" type="number">Rounded to 2 decimals.</ResponseField>
+    <ResponseField name="unit" type="string">`usd` or `usd_millions`.</ResponseField>
+    <ResponseField name="chg_7" type="number | null">Latest minus the value 7 observations earlier (needs 8 rows).</ResponseField>
+  </Expandable>
+</ResponseField>
+
+## `get_prediction_markets`
+
+Kalshi probabilities (0 to 100) for curated markets. No parameters.
+
+<ResponseField name="markets" type="array">
+  `{market, label, date, probability, probability_5d_ago}` plus envelope. `label` comes from `sources.yaml`. `probability_5d_ago` is the close 5 observations earlier, or `null` with fewer than 6 rows.
+</ResponseField>
+
+## Guidance for citations
+
+- For a return or volatility claim, cite the `FEAT:` ID rather than two raw price IDs.
+- Check `citable` and `stale` before citing. Citing a stale optional input yields `StaleEvidence`; citing a non-manifest row yields `UnknownEvidence`.
+- Holding an asset requires a fresh price; `list_assets` marks `stale: true` when none exists.

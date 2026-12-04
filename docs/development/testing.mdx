@@ -1,56 +1,73 @@
 ---
 title: "Testing and CI"
-description: "Offline tests, Lean proofs, fixtures, and differential validation."
+description: "The offline pytest suite, Lean build checks, fixtures, and the two CI jobs."
 ---
 
 ```bash
-uv sync --locked
-cd lean
-lake build
-cd ..
+cd lean && lake build && cd ..    # enables the Lean-dependent tests
 uv run pytest -q
 ```
 
-The Python suite is designed around fixtures, mock responses, and scripted models. It does not require a live endpoint or source credentials for its ordinary checks. Some binary-dependent tests skip if Lean is not built; build it first for complete coverage.
+The suite is offline: ingest modules use `responses` mocks or monkeypatched libraries, the controller uses a scripted fake model, and MCP servers run in-process. No endpoint or API key is needed. Tests that need the Lean binary skip when it is absent. With the binary built, 270 tests are collected and the suite takes under a minute.
 
-## Test layers
+## Test files
 
-| Area | Representative files |
+| File | Tests | Covers |
+| --- | --- | --- |
+| `test_contracts.py` | 21 | Committed schemas match models, portfolio config, strict parsing, malformed versus semantic violations, `CheckerSnapshot` selection, externally tagged events, closed `Reason` enum |
+| `test_config.py` | 3 | `load_sources`, `require_env`, `.env` loading |
+| `test_ingest_*.py` (10 files) | 23 | Parsing for bls, calendar, congress, federal_register, gpr, kalshi, market_movers, ofac_sanctions, rss_wires, treasury_fiscal |
+| `test_resilience.py` | 3 | `with_retries` retry and give-up behavior |
+| `test_snapshot.py` | 15 | Lag rules, normalizers, URL scrubbing, manifest selection, file layout |
+| `test_features.py` | 5 | Feature arithmetic and edge cases |
+| `test_mcp_servers.py` | 12 | Every tool through the SDK in-memory client on `snapshot_small` |
+| `test_llm.py` | 19 | Settings, thinking controls, request shaping, parsing, tool helpers, `vllm_command()` |
+| `test_checker.py` | 14 | Request builders, `run_checker`, failure modes, Lean and oracle agreement on fixtures |
+| `test_lean_fixtures.py` | 3 | Binary output equals `expected.json`; invalid request exits 2 |
+| `test_differential.py` | 1 | 1,000 Hypothesis examples, Lean versus oracle |
+| `test_controller.py` | 9 | Tool loop, budget, retries, checked and baseline outcomes, run record |
+| `test_report.py` | 6 | Sections, escaping, rejected and malformed handling, baseline warning, index order |
+| `test_eval_cases.py` | 123 | All 40 cases through oracle and Lean, baseline behavior, generator drift |
+| `test_eval_runs.py` | 13 | `collect`, `runs`, `ablation`, `labels`, number matching, weighted kappa |
+
+Ingest modules without a dedicated test file (`fred`, `eia`, `cftc`, `crypto`, `databento_futures`, `fed_scrapes`, `dealer_positioning`, `market_prices`) are exercised only indirectly through snapshot normalization tests.
+
+## Test helpers
+
+| File | Purpose |
 | --- | --- |
-| Contracts/config and schema export | `test_contracts.py`, `test_config.py` |
-| Provider parsing and retries | `test_ingest_*.py`, `test_resilience.py` |
-| Snapshot timing, files and features | `test_snapshot.py`, `test_features.py` |
-| MCP tool behavior | `test_mcp_servers.py` |
-| Model client and deployment flags | `test_llm.py` |
-| Bridge/process and fixture responses | `test_checker.py`, `test_lean_fixtures.py` |
-| Randomized Lean/oracle agreement | `test_differential.py` |
-| Controller and publication handling | `test_controller.py` |
-| Report escaping and status display | `test_report.py` |
-| Case generation and experiment commands | `test_eval_cases.py`, `test_eval_runs.py` |
+| `tests/conftest.py` | Declares the offline-only policy |
+| `tests/fakes.py` | `ScriptedLLM` (replays scripted tool calls and answers), `candidate_json`, and the `needs_lean` skip marker |
 
-Hypothesis generates configurations, snapshots, weights, time boundaries, and mutated event sequences, comparing complete Lean/oracle responses including reason order and trace. This complements, rather than replaces, the formal proofs.
+## Fixtures
 
-## Lean build
-
-`lake build` type-checks formal code, executes `#guard` edge cases, checks theorem axiom expectations, and produces the native executable. The source scan in CI additionally rejects `sorry`/`admit` tokens in formal source paths.
-
-## CI jobs
-
-`.github/workflows/ci.yml` runs on pull requests and pushes to main. The Python job installs with `uv sync` and runs pytest. The Lean job installs elan, scans for unfinished proofs, builds Lean, then runs the full Python suite with the binary present.
-
-## Fixture regeneration
+| Path | Content | Regenerate with |
+| --- | --- | --- |
+| `fixtures/snapshot_min/` | Minimal manifest for contracts and eval cases | `build_fixtures.py` |
+| `fixtures/checker_request_valid.json`, `checker_request_tampered.json`, `expected.json`, `valid_candidate.json` | Bridge fixtures | `build_fixtures.py` |
+| `fixtures/snapshot_small/2026-11-20/` | Synthetic full snapshot (all files, including movers and sanctions) | `build_snapshot_small.py` |
+| `reports/samples/` | Two synthetic rendered reports | `build_sample_reports.py` |
+| `eval/failure_cases/`, `eval/valid_cases/` | 40 evaluation cases | `eval/build_cases.py` |
 
 ```bash
 uv run python tests/fixtures/build_fixtures.py
 uv run python tests/fixtures/build_snapshot_small.py
 uv run python tests/fixtures/build_sample_reports.py
 uv run python eval/build_cases.py
+uv run python -m aipm.models          # schemas/
 ```
 
-Regeneration writes repository artifacts. Review the resulting diffs and preserve synthetic labels. Update schemas with `uv run python -m aipm.models` when contracts change. Tests should capture meaningful boundary behavior rather than merely restating implementation.
+Review diffs after regenerating. Keep synthetic data labeled `SYNTHETIC`.
 
-## Implementation
+## Lean checks
 
-- [`.github/workflows/ci.yml`](https://github.com/sreeduggirala/fable-macro/blob/main/.github/workflows/ci.yml)
-- [`tests/test_differential.py`](https://github.com/sreeduggirala/fable-macro/blob/main/tests/test_differential.py)
-- [`tests/conftest.py`](https://github.com/sreeduggirala/fable-macro/blob/main/tests/conftest.py)
+`lake build` type-checks every proof, runs the 26 `#guard` checks in `Aipm/Tests.lean`, and runs the axiom audit. See [Lean tests](/verification/tests).
+
+## CI (`.github/workflows/ci.yml`)
+
+Triggers on pushes to `main` and on every pull request.
+
+| Job | Steps |
+| --- | --- |
+| `python` | Checkout, `setup-uv`, `uv sync`, `uv run pytest -q` (Lean tests skip) |
+| `lean` | Checkout, install elan, fail if `sorry` or `admit` appears in `lean/Aipm`, `lean/Main.lean`, `lean/Aipm.lean`, `lake build`, `uv sync`, full `uv run pytest -q` with the binary present |

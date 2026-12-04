@@ -1,6 +1,6 @@
 ---
 title: "Publication state machine"
-description: "Approval binds exact values and publication repeats validation."
+description: "Aipm/Workflow.lean: the total step function, exact approval binding, revalidation, and the trace."
 ---
 
 ```mermaid
@@ -8,44 +8,90 @@ stateDiagram-v2
     [*] --> collecting
     collecting --> analyzing: collected(snapshot)
     analyzing --> validating: analyzed(candidate)
-    validating --> approved: validate(now), checks pass
-    validating --> rejected: checks fail
-    approved --> published: publish matching values, checks pass
-    approved --> rejected: changed values or expired inputs
-    collecting --> rejected: fail or invalid event
-    analyzing --> rejected: fail or invalid event
-    published --> published: later events ignored
-    rejected --> rejected: later events ignored
+    validating --> approved: validate(now), checkAll = []
+    validating --> rejected: validate(now), reasons
+    approved --> published: publish(c, s, now), c and s match, checkAll = []
+    approved --> rejected: mismatch or ExpiredAtPublish
+    collecting --> rejected: fail(r) or out-of-order event
+    analyzing --> rejected: fail(r) or out-of-order event
+    validating --> rejected: fail(r) or out-of-order event
+    approved --> rejected: fail(r) or out-of-order event
+    published --> published: any event (ignored)
+    rejected --> rejected: any event (ignored)
 ```
+
+## `step`
+
+```lean
+def step (cfg : Config) : State → Event → State
+  | .published s c t, _ => .published s c t
+  | .rejected rs, _ => .rejected rs
+  | _, .fail r => .rejected [r]
+  | .collecting, .collected s => .analyzing s
+  | .analyzing s, .analyzed c => .validating s c
+  | .validating s c, .validate now =>
+      match checkAll cfg s c now with
+      | [] => .approved s c now
+      | rs => .rejected rs
+  | .approved s c _, .publish c' s' now =>
+      if c' = c ∧ s' = s then
+        match checkAll cfg s c now with
+        | [] => .published s c now
+        | rs => .rejected (.ExpiredAtPublish :: rs)
+      else
+        .rejected ((if c' = c then [] else [.CandidateChanged]) ++
+                   (if s' = s then [] else [.SnapshotChanged]))
+  | _, _ => .rejected [.InvalidTransition]
+```
+
+`step` is total: every state and event pair has a result.
 
 ## Exact approval binding
 
-An approved state stores the candidate and checker snapshot. A publish event must carry structurally equal values using Lean's equality, not merely an equal run ID or candidate hash. Candidate changes produce `CandidateChanged`; snapshot changes produce `SnapshotChanged`. Both reasons can occur together.
+`approved` stores the candidate and snapshot. A `publish` event must carry values that are structurally equal under `DecidableEq`, not merely the same ID or hash. A changed candidate gives `CandidateChanged`, a changed snapshot `SnapshotChanged`, and both can appear together.
 
-## Revalidation
+## Revalidation at publish
 
-After matching values, Lean runs the allocation and freshness checks at the publish timestamp. A failure produces `ExpiredAtPublish` plus the underlying reasons. The event timestamps are supplied by the caller; the model does not read the system clock inside Lean.
+With matching values, `checkAll` runs again at `publish.now`. Failures produce `ExpiredAtPublish` followed by the underlying reasons, for example `[ExpiredAtPublish, StaleInput]`. Timestamps come from the event; Lean never reads a clock. The controller stamps publish at `now + delay` with `delay ≥ 1`, so the recheck is a genuinely later instant.
 
 ## Terminal states
 
-Published and rejected states absorb later events. A second publish does not create another publication. The trace records `InvalidTransition` for an event sent to a terminal state, while the final state remains unchanged. This explains why the double-publish evaluation case ends `published` but still prevents the second publication.
+`published` and `rejected` absorb every later event. A second `publish` cannot publish twice, and a rejection cannot be undone. The trace records the ignored event with `InvalidTransition` while the final state is unchanged.
 
-## Normal and failure requests
+## `run` and the trace
 
-```json
-{"events": [
-  {"collected": {"snapshot": "..."}},
-  {"analyzed": {"candidate": "..."}},
-  {"validate": {"now": 1795000000}},
-  {"publish": {"candidate": "...", "snapshot": "...", "now": 1795000001}}
-]}
+```lean
+structure TraceStep where
+  event : String
+  state : String
+  reasons : List Reason
+
+def runStep (cfg) (acc : State × List TraceStep) (e : Event) :=
+  let st' := step cfg acc.1 e
+  let rs := if acc.1.isTerminal then [Reason.InvalidTransition] else st'.reasons
+  (st', acc.2 ++ [{ event := e.name, state := st'.name, reasons := rs }])
+
+def run (cfg : Config) (events : List Event) : State × List TraceStep :=
+  events.foldl (runStep cfg) (State.collecting, [])
 ```
 
-This is a schematic sequence, not a complete valid request: replace placeholders with contract objects and include `config`. Malformed model output uses `collected` then `fail(MalformedCandidate)`. Other out-of-order events reject with `InvalidTransition`.
+`run_fst` proves `(run cfg events).1 = events.foldl (step cfg) .collecting`, so every theorem about `step` applies to the executable's output.
 
-`run` folds the transition function and builds a trace. `run_fst` connects the executable's final state to the same transition semantics used by the proofs.
+## Event sequences the controller sends
 
-## Implementation
+| Case | Events |
+| --- | --- |
+| Parsed candidate | `collected(snap)`, `analyzed(c)`, `validate(now)`, `publish(c, snap, now + delay)` |
+| Malformed output | `collected(snap)`, `fail(MalformedCandidate)` |
 
-- [`lean/Aipm/Workflow.lean`](https://github.com/sreeduggirala/fable-macro/blob/main/lean/Aipm/Workflow.lean)
-- [`src/aipm/checker.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/checker.py)
+```json Request skeleton (not a complete valid request)
+{"config": {"universe": ["SPY", "..."], "total_bps": 10000, "limits": [{"cls": "daily", "max_age_s": 345600}], "required_keys": ["PRICE:SPY"]},
+ "events": [
+   {"collected": {"snapshot": {"snapshot_id": "...", "inputs": []}}},
+   {"analyzed": {"candidate": {"as_of": "...", "weights": [], "rationale": "...", "evidence": []}}},
+   {"validate": {"now": 1795000000}},
+   {"publish": {"candidate": {}, "snapshot": {}, "now": 1795000001}}
+ ]}
+```
+
+Evaluation cases also send tampered sequences (skipped `validate`, double `publish`, edited candidate). Lean decides every one.

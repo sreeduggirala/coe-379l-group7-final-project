@@ -1,0 +1,36 @@
+---
+title: "congress"
+description: "Recently updated bills from Congress.gov, filtered to macro-relevant policy areas."
+---
+
+`src/aipm/ingest/congress.py` reads `https://api.congress.gov/v3`. It needs `CONGRESS_API_KEY` and skips with a printed message when the key is unset.
+
+| | |
+| --- | --- |
+| Server | `news` |
+| Snapshot file | `news.jsonl` |
+| Key / input ID | `NEWS:congress_gov` / `NEWS:congress_gov:<12-hex>` |
+| Class | `news` |
+| `observed_at` | The bill's `updateDate` |
+
+## Configuration
+
+- `congress.policy_areas`: `Economics and Public Finance`, `Finance and Financial Sector`, `Taxation`, `Foreign Trade and International Finance`.
+- `congress.max_bills_checked_per_run`: 50.
+
+## Behavior
+
+The bill list endpoint lacks `policyArea`, so the fetch has two steps:
+
+1. `_fetch_recent_bill_list(key, limit)`: `GET /bill?sort=updateDate desc`.
+2. `_fetch_bill_detail(key, congress, type, number)` for each, keeping only allowed policy areas.
+
+Each kept bill becomes a row with `id` (sha1 of `congress_gov:<congress>-<type>-<number>`), `title` `[<policy area>] <latest action>: <title>`, `link` (`legislationUrl`), `published_at` (`updateDate`), and `summary` (latest action text). `HTTPError` prints a warning and returns an empty frame.
+
+## Caveats
+
+- Endpoint shapes were checked with the shared `DEMO_KEY`, which hit rate limits. End-to-end verification with a dedicated key is outstanding.
+- The list is "most recently updated", so a historical snapshot cannot recover older bill states. The committed snapshots have no Congress rows.
+- The `api_key` query parameter is scrubbed from any persisted URL.
+
+Tool: [`get_regulatory`](/mcp/news).

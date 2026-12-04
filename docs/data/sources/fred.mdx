@@ -1,0 +1,45 @@
+---
+title: "fred"
+description: "FRED macro and rates series dated by ALFRED first-release vintages."
+---
+
+`src/aipm/ingest/fred.py` reads `https://api.stlouisfed.org/fred/series/observations`. It needs `FRED_API_KEY`; without it, `require_env` raises and the module is recorded as `FAILED`. Four of the six required keys come from this module.
+
+| | |
+| --- | --- |
+| Server | `macro` |
+| Snapshot file | `macro.csv` |
+| Key / input ID | `FRED:<id>` / `FRED:<id>@<period>` |
+| Class | Inferred from date spacing |
+| `observed_at` | First-release date at 00:00 UTC (`release_basis: alfred_initial_release`) |
+| Source URL | `https://fred.stlouisfed.org/series/<id>` |
+
+## Configuration
+
+`fred.series` lists 31 IDs, including the required `DGS10`, `DFF`, `CPIAUCSL`, `UNRATE`, plus `DGS2`, `DGS30`, `T10Y2Y`, `T10Y3M`, `SOFR`, `WALCL`, `RRPONTSYD`, `CPILFESL`, `PCEPI`, `PCEPILFE`, `PAYEMS`, `ICSA`, `M2SL`, `BAMLH0A0HYM2`, `BAMLC0A0CM`, `DTWEXBGS`, `VIXCLS`, `GDPC1`, `GDPNOW`, `STICKCPIM157SFRBATL`, `MEDCPIM159SFRBCLE`, `INDPRO`, `HOUST`, `RSAFS`, `UMCSENT`, `MORTGAGE30US`, `SP500`.
+
+## Functions
+
+<ParamField body="fetch_series(series_id, api_key, observation_start=None, *, observation_end, realtime_start, realtime_end, output_type)" type="DataFrame">
+  One series as `series_id, source, obs_date, value, vintage_date, metadata`. Missing values (`.`) are skipped. With `output_type=4` (ALFRED initial release only), `vintage_date` is each observation's `realtime_start`; otherwise it is `1970-01-01`.
+</ParamField>
+
+<ParamField body='fetch_all_configured(observation_start="auto", as_of=None, vintaged=False)' type="DataFrame">
+  `"auto"` means a 3-year window. With `vintaged=True`, requests `output_type=4` with `realtime_end = as_of` (or today), so neither observations nor releases after `as_of` leak in. A series that ALFRED rejects with HTTP 400 is retried without vintages. Other `HTTPError`s print a warning and skip that series.
+</ParamField>
+
+The snapshot builder calls `fetch_all_configured(observation_start=as_of - 5y, as_of=as_of or None, vintaged=True)`.
+
+## Normalization
+
+| Case | `observed_at` | `release_basis` |
+| --- | --- | --- |
+| All rows have vintages | Vintage date, 00:00 UTC | `alfred_initial_release` |
+| No vintages, daily series | `obs_date + 1 day`, 00:00 UTC | `lag_rule:obs_date+1d(no_alfred_vintages)` |
+| No vintages, non-daily | Excluded, with a coverage note | n/a |
+
+`FRED:SP500` regularly falls into the second case. Periods are `YYYY-MM` for monthly and `YYYY-Qn` for quarterly series.
+
+## Tools
+
+[`list_series`, `get_series`, `get_macro_dashboard`, `get_liquidity`](/mcp/macro). FRED also feeds the curve features `10s2s`, `30s10s`, `10y_minus_ffr`.

@@ -1,40 +1,107 @@
 ---
-title: "Controller execution"
-description: "From snapshot selection to a recorded publication verdict."
+title: "Controller"
+description: "aipm.controller: the tool loop, context budget, final answer, checker call, and run record."
 ---
 
-`run(target, sources, use_checker=True, llm=None, now=None, out_dir=..., max_tool_rounds=8)` is the Python entry point. `target` accepts a snapshot directory or an ISO date resolving under `snapshots/`. Sources must be a nonempty subset of `prices`, `news`, and `macro`.
+`aipm.controller` joins the three tracks: snapshot, MCP tools and model, and the Lean checker. The Lean state machine is the authority; the controller's phases are only phases of the Python run.
 
-## Analysis sequence
+## Python entry point
 
-1. Load the manifest and portfolio config, resolve model settings, and choose judgment time.
-2. Start selected MCP servers with an absolute `AIPM_SNAPSHOT`, list their tools, and namespace schemas.
-3. Render the system and analysis prompts with the universe, source descriptions, date, and round budget.
-4. Ask the model to use tools, route each call, and append compact results. Stop on a normal answer, context limit, or round limit.
-5. Close MCP clients and request final JSON constrained to the `Candidate` schema.
-6. Validate with Pydantic. On malformed output, show the error and allow one correction attempt.
+```python
+def run(
+    target: str | Path,
+    sources = ("prices", "news", "macro"),
+    use_checker: bool = True,
+    llm: LLM | None = None,
+    now: int | None = None,
+    out_dir: str | Path | None = REPO_ROOT / "runs",
+    max_tool_rounds: int = 8,
+) -> RunResult
+```
 
-The default model temperature is 0.0. At most eight tool rounds and two final-answer calls normally give up to ten model calls. This is a round limit, not a strict total tool-call limit: a model can request several tools in a round.
+<ParamField body="target" type="str | Path" required>A snapshot directory containing `manifest.json`, or an ISO date meaning `snapshots/<date>`. Otherwise `FileNotFoundError`.</ParamField>
+<ParamField body="sources" type="iterable[str]" default="all three">Non-empty subset of `prices`, `news`, `macro`; anything else raises `ValueError`. Normalized to that fixed order.</ParamField>
+<ParamField body="use_checker" type="bool" default="True">`False` is the evaluation baseline: publish anything that parses.</ParamField>
+<ParamField body="llm" type="LLM | None" default="OpenAICompatLLM()">Any object with a `model` attribute and `chat(messages, tools, schema, thinking)`. Tests pass a scripted fake.</ParamField>
+<ParamField body="now" type="int | None" default="default_now(as_of)">Judgment time in Unix seconds. Default: 23:59:59 America/New_York on the snapshot date.</ParamField>
+<ParamField body="out_dir" type="path | None" default="runs/">Where to write `<as_of>/<run_id>.json`. `None` skips writing.</ParamField>
+<ParamField body="max_tool_rounds" type="int" default="8">Maximum tool-calling rounds.</ParamField>
 
-## Context protection
+`OpenAICompatLLM(settings=None, chat_kwargs={"temperature": 0.0})` wraps [`aipm.llm.chat`](/models/client) with settings from the environment.
 
-A result is truncated at 12,000 characters before inclusion. Token use is estimated at three characters per token, and 3,000 tokens are reserved for the final instruction, candidate, and retry. Tool schemas count toward the context budget. When a result would exceed the remaining budget, the controller replaces it with a budget message and stops further rounds.
+## Phases
 
-This is a heuristic, not exact tokenizer accounting. A larger model context must be configured consistently at both server and `LLM_CONTEXT_TOKENS`.
+```mermaid
+stateDiagram-v2
+    [*] --> COLLECTING
+    COLLECTING --> ANALYZING: servers started, tools listed
+    ANALYZING --> ANALYZING: tool round (max 8)
+    ANALYZING --> FINAL: text reply, round limit, or budget
+    FINAL --> FINAL: one retry on invalid JSON
+    FINAL --> CHECKING: Candidate or MalformedCandidate
+    CHECKING --> [*]: RunResult written
+```
 
-## Verification sequence
+<AccordionGroup>
+  <Accordion title="COLLECTING">
+    Starts one stdio server per source with `AIPM_SNAPSHOT` set to the absolute snapshot path, lists tools, and converts them to OpenAI function definitions prefixed `<server>__`. Timed as `collect_ms`.
+  </Accordion>
+  <Accordion title="ANALYZING (tool loop)">
+    Messages start with `system.md` (rendered with the universe) and `analyze.md` (date, sources, survey hints, round budget). Each round calls the model with tools. A reply without tool calls ends the loop. Otherwise each tool call is routed, executed, truncated, budget-checked, and appended as a tool message. Hitting the round limit adds `tool loop hit the 8-round limit` to `errors`.
+  </Accordion>
+  <Accordion title="Final answer">
+    After the servers close, `final.md` is appended and the model is called with `schema=Candidate, thinking=False`. `Candidate.model_validate(res.parsed)` must succeed. On `LLMOutputError` or `ValidationError`, the error is appended (`That reply was invalid (...). Reply again with only the JSON object.`) and the model gets one retry. Two failures leave `candidate=None` and keep the last reply in `raw_output`.
+  </Accordion>
+  <Accordion title="CHECKING">
+    A candidate yields `normal_path_request(cfg, manifest, candidate, now, now + delay)` where `delay = max(1, ceil(seconds since the candidate arrived))`. No candidate yields `malformed_request(cfg, manifest)`. Checked mode calls `run_checker`; a `CheckerError` becomes a rejection with `checker_error` set. The oracle evaluates the same request in both modes.
+  </Accordion>
+</AccordionGroup>
 
-For a parsed candidate, `normal_path_request()` selects required observations, held-asset prices, and cited IDs and emits `collected`, `analyzed`, `validate`, `publish`. Publication time is judgment time plus a measured post-candidate delay of at least one second. The delay is a synthetic increment from the chosen judgment time, not the total model runtime.
+## Context budget
 
-After two malformed outputs, the request becomes `collected` followed by `fail(MalformedCandidate)`. Lean records the rejection. A `CheckerError` also yields a rejected run, with the error in `checker_error` rather than an invented Lean reason.
+| Constant | Value | Purpose |
+| --- | --- | --- |
+| `MAX_TOOL_CHARS` | 12,000 | Per-result truncation, with a `[truncated N chars; narrow the query]` suffix |
+| `DEFAULT_CONTEXT_TOKENS` | 16,384 | Default for `LLM_CONTEXT_TOKENS` |
+| `RESERVE_TOKENS` | 3,000 | Held back for the final instruction, candidate, and one retry |
+| Token estimate | `len(json) // 3 + 1` | Conservative for JSON-heavy text |
 
-The independent oracle evaluates the same event request in both checked and baseline modes. The controller writes the run only after analysis/checking completes; some transport or initialization errors can abort earlier.
+`budget = context_tokens() - RESERVE_TOKENS - est(tool schemas)`. If appending a result would exceed the budget, that result and every later one in the round are replaced with `BUDGET_NOTE` (marked `is_error`), the error `tool loop stopped: context budget reached` is recorded, and the loop ends. This is a heuristic, not tokenizer-exact.
 
-## Output
+## Outcome logic
 
-`runs/<as_of>/<UTC timestamp>-<random suffix>.json` records the candidate, source selection, actual servers, model, usage, tool arguments and IDs, latency, checker response, oracle response, final status, and errors. Full raw tool responses are not retained. Use [run records](/reference/run-record) to interpret an artifact.
+| Mode | Candidate parsed | Checker result | `final_state` | `published` | `reasons` |
+| --- | --- | --- | --- | --- | --- |
+| Checked | any | Lean response | Lean's | Lean says `published` | Lean's |
+| Checked | any | `CheckerError` | `rejected` | `false` | `[]` |
+| Baseline | yes | not called | `published` | `true` | `[]` |
+| Baseline | no | not called | `rejected` | `false` | `[MalformedCandidate]` |
 
-## Implementation
+At most 8 tool rounds plus 2 final calls gives up to 10 model calls per run. A round can contain several tool calls.
 
-- [`src/aipm/controller.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/controller.py)
-- [`src/aipm/checker.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/checker.py)
+## Tool records
+
+Each tool call produces a `ToolCallRecord`: `server` (or `null` if unknown), `tool`, `args`, `input_ids` (every `"*input_id": "..."` found in the text sent to the model, deduplicated), `is_error`, `chars`. The full tool text is not stored.
+
+## CLI
+
+```bash
+uv run python -m aipm.controller --as-of 2026-11-20
+uv run python -m aipm.controller --snapshot snapshots/2026-11-20 --sources prices --no-checker
+uv run python -m aipm.controller --as-of 2026-11-20 --now 1795000000 --report
+```
+
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `--snapshot PATH` / `--as-of DATE` | one required | Target |
+| `--sources` | `prices,news,macro` | Comma-separated subset |
+| `--no-checker` | off | Baseline mode |
+| `--now` | as-of 23:59:59 ET | Judgment time, Unix seconds |
+| `--max-tool-rounds` | 8 | Round limit |
+| `--temperature` | 0.0 | Passed to the model |
+| `--out` | `runs/` | Run record root |
+| `--report` | off | Also render to `reports/` (always the default reports directory) |
+
+Exit codes: `0` published, `1` not published, `2` for `LLMConfigError`, `FileNotFoundError`, or `ValueError`. The CLI prints a JSON summary.
+
+See [run record](/reference/run-record) for the output and [data flow](/architecture/data-flow) for the sequence diagram.

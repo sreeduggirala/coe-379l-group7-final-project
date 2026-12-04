@@ -1,37 +1,67 @@
 ---
 title: "Prompts and structured output"
-description: "What the model is asked to do and how its answer is constrained."
+description: "The three prompt templates, their placeholders, and how the final answer is constrained."
 ---
 
-The three templates under `prompts/` are rendered with Python `string.Template`:
+The controller renders `prompts/*.md` with Python `string.Template.substitute`, so every `$placeholder` must be supplied or rendering raises `KeyError`.
 
-| File | Role |
-| --- | --- |
-| `system.md` | Allocation task, allowed universe, evidence and behavior instructions |
-| `analyze.md` | Snapshot date, selected information domains, tool-round allowance |
-| `final.md` | Final candidate JSON request for the snapshot date |
+| File | Role | Placeholders | Filled from |
+| --- | --- | --- | --- |
+| `system.md` | System message: task, universe, allocation and evidence rules, output contract | `$universe` | `_universe_text(cfg)`: one line per group, `ticker (name)` |
+| `analyze.md` | First user message | `$as_of`, `$sources`, `$survey`, `$max_rounds` | Manifest date, `SOURCE_DESCRIPTIONS`, `SOURCE_SURVEY`, `max_tool_rounds` |
+| `final.md` | Final user message | `$as_of` | Manifest date |
 
-The system prompt receives universe names from portfolio configuration. The analysis prompt changes with selected source domains, which supports source ablations without pretending omitted tools were available.
+## What each prompt says
 
-## Shape and policy are separate
+<Tabs>
+  <Tab title="system.md">
+    - Analyst for a simulated long-only, unlevered portfolio of US-listed ETFs and mega-cap stocks.
+    - Integer bps, 10000 = 100%, each weight 0 to 10000, total at most 10000; never list `CASH`; list each asset at most once; hold only assets with a current price.
+    - Every number must come from a tool result and be cited by exact `input_id` with a one-sentence claim. Cite only `"citable": true` and `"stale": false` items. Prefer `FEAT:*` IDs. Treat headlines as leads.
+    - Final answer: one JSON object matching the schema, no extra fields.
+  </Tab>
+  <Tab title="analyze.md">
+    - States the snapshot date and the data available through the selected tools.
+    - Asks for a survey across the selected domains and focused calls within `$max_rounds` rounds, spread across the data sources rather than repeating one tool.
+    - Asks for a short plain-text summary when done.
+  </Tab>
+  <Tab title="final.md">
+    - `as_of` must equal the snapshot date.
+    - `weights`: list of `{asset, bps}`; cash is the remainder.
+    - `rationale` under 200 words.
+    - `evidence`: 3 to 12 `{input_id, claim}` items citing tool-returned IDs.
+  </Tab>
+</Tabs>
 
-The client requests strict JSON-schema output. The controller then applies `Candidate.model_validate`. Extra fields, floating-point weights, missing required fields, and invalid date strings fail parsing. Negative integer weights intentionally survive the shape check so Lean can issue `NegativeWeight`.
+## Source-dependent text
 
-A model cannot set `state`, `approved`, or `published` in the contract. Approval and publication are workflow events constructed by the controller and judged by Lean.
+| Source | `$sources` fragment | `$survey` fragment |
+| --- | --- | --- |
+| `prices` | prices, returns and volatility, market context, crypto, prediction markets | price trends and volatility across asset classes (one `list_assets` call with no group returns the whole universe) |
+| `news` | news headlines, Fed communications, regulatory actions, the event calendar | Fed communications and other news |
+| `macro` | macro and rates series, CFTC positioning, funding liquidity | rates, inflation and labor data, and positioning or liquidity |
 
-The JSON parser removes complete `<think>...</think>` blocks and tolerates a surrounding JSON code fence. It does not repair arbitrary JSON. One retry receives the parsing/schema error; after that, malformed output becomes a failure event.
+Fragments are joined with `; `. Source ablations therefore change the prompt as well as the toolset, without pretending absent tools exist.
 
-## Evidence discipline
+## Shape versus policy
 
-An evidence item pairs one `input_id` with one textual `claim`. Prefer provided `FEAT:` IDs for numerical changes. Existence/freshness of an ID is checked, but textual entailment is not. No-citation candidates are formally allowed; prompts requesting source-grounded explanations are stronger than the enforced minimum.
+`aipm.llm.chat(..., schema=Candidate)` sends a strict JSON-schema `response_format`. The controller then runs `Candidate.model_validate`. This guarantees shape only:
+
+| Output | Parsing | Lean |
+| --- | --- | --- |
+| Extra field such as `"state": "approved"` | Fails (`extra="forbid"`) | `MalformedCandidate` |
+| Float weight | Fails (`StrictInt`) | `MalformedCandidate` |
+| Missing field, bad `as_of` date | Fails | `MalformedCandidate` |
+| Negative integer weight | Parses | `NegativeWeight` |
+| Unknown asset, over-total, duplicates | Parse | Allocation reasons |
+| Empty evidence | Parses | Allowed |
+
+`parse_json_content` strips complete `<think>...</think>` blocks and one surrounding Markdown code fence (with or without a `json` tag). It does not repair JSON.
+
+<Warning>
+The prompt asks for 3 to 12 citations, but Lean enforces only that cited IDs exist and are fresh. An empty evidence list publishes. Evidence quality is measured by the E4 evaluation, not enforced.
+</Warning>
 
 ## Changing prompts
 
-Keep placeholders aligned with `_template()` calls, test fake-model paths, and retain exact prompt versions when comparing experiments. A change in prompt, endpoint, model revision, source set, or context size can affect the output distribution even if the formal publication rules remain identical.
-
-## Implementation
-
-- [`prompts/system.md`](https://github.com/sreeduggirala/fable-macro/blob/main/prompts/system.md)
-- [`prompts/analyze.md`](https://github.com/sreeduggirala/fable-macro/blob/main/prompts/analyze.md)
-- [`prompts/final.md`](https://github.com/sreeduggirala/fable-macro/blob/main/prompts/final.md)
-- [`src/aipm/llm.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/llm.py)
+Keep placeholders aligned with the `_template()` calls in `controller.py`, run `tests/test_controller.py`, and record prompt revisions alongside experiment results. A prompt change can shift model output even when the publication rules are unchanged.

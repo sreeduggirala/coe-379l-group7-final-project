@@ -1,29 +1,36 @@
 ---
-title: "Project context and references"
-description: "Original scope, planning records, and implementation authorities."
+title: "Project context"
+description: "Planning documents in the repository and where their content now lives in these docs."
 ---
 
-## Project documents
+The repository keeps its original planning documents. They describe intent at the time of writing and may contain superseded details. The code, generated artifacts, and these pages are the authority for current behavior.
 
-- [Original proposal](https://github.com/sreeduggirala/fable-macro/blob/main/proposal/proposal.md): motivating problem and intended experiments.
-- [Implementation plan](https://github.com/sreeduggirala/fable-macro/blob/main/docs/PLAN.md): staged implementation and PR ownership.
-- [Roles](https://github.com/sreeduggirala/fable-macro/blob/main/docs/ROLES.md): original team responsibilities.
-- [Lean specification notes](https://github.com/sreeduggirala/fable-macro/blob/main/docs/lean_spec.md): formal properties in plain language.
-- [Contribution guide](https://github.com/sreeduggirala/fable-macro/blob/main/CONTRIBUTING.md): existing repository workflow.
-- [Evaluation protocol](https://github.com/sreeduggirala/fable-macro/blob/main/eval/README.md) and [committed results](https://github.com/sreeduggirala/fable-macro/blob/main/eval/results/summary.md): distinguish implemented experiments from completed measurements.
+| Document | Content | Current docs |
+| --- | --- | --- |
+| [`proposal/proposal.md`](https://github.com/sreeduggirala/fable-macro/blob/main/proposal/proposal.md) | Motivating problem and planned experiments | [Introduction](/introduction), [evaluation](/evaluation/overview) |
+| [`docs/PLAN.md`](https://github.com/sreeduggirala/fable-macro/blob/main/docs/PLAN.md) | Staged implementation plan and PR breakdown | [Architecture](/architecture/overview) |
+| [`docs/ROLES.md`](https://github.com/sreeduggirala/fable-macro/blob/main/docs/ROLES.md) | Original team responsibilities | None |
+| [`docs/lean_spec.md`](https://github.com/sreeduggirala/fable-macro/blob/main/docs/lean_spec.md) | Formal properties in plain language | [Rules](/verification/rules), [state machine](/verification/workflow), [guarantees](/verification/guarantees) |
+| [`docs/data_sources.md`](https://github.com/sreeduggirala/fable-macro/blob/main/docs/data_sources.md) | Provider notes and timing assumptions | [Source catalog](/data/sources) and the per-module pages |
+| [`eval/README.md`](https://github.com/sreeduggirala/fable-macro/blob/main/eval/README.md) | Evaluation protocol | [Evaluation](/evaluation/overview) |
+| [`CONTRIBUTING.md`](https://github.com/sreeduggirala/fable-macro/blob/main/CONTRIBUTING.md) | Contribution workflow | [Extending](/development/extending), [testing](/development/testing) |
 
-Planning documents describe historical intent and may contain superseded commands or assumptions. Current implementation and generated artifacts are the authority for behavior and measured results. This suite preserves those files rather than rewriting project history.
+## Known discrepancies with planning text
 
-## Technology documentation
+- `eval/README.md` and `eval/model_runs.py` describe backfilled snapshots as having Fed-only news. The committed snapshots also carry Federal Register items in every date and wire headlines from 2026-11-23.
+- `sources.yaml` documents `treasury_fiscal.endpoints`, but the module hard-codes its endpoints.
 
-- [Lean 4 documentation](https://lean-lang.org/documentation/): language and proof environment.
-- [Model Context Protocol](https://modelcontextprotocol.io/): protocol concepts and transports.
-- [Pydantic](https://docs.pydantic.dev/): validation and schema generation.
-- [uv](https://docs.astral.sh/uv/): Python project environment.
-- [Mintlify settings](https://www.mintlify.com/docs/organize/settings) and [CLI installation](https://www.mintlify.com/docs/cli/install): documentation configuration and preview tooling.
+## Technology references
 
-These links are further-reading entry points. Runtime behavior is documented from the checked-in code and pinned environment rather than assuming every upstream latest release matches this project.
+- [Lean 4](https://lean-lang.org/documentation/)
+- [Model Context Protocol](https://modelcontextprotocol.io/)
+- [Pydantic](https://docs.pydantic.dev/)
+- [uv](https://docs.astral.sh/uv/)
+- [vLLM](https://docs.vllm.ai/) and [Modal](https://modal.com/docs)
+- [Mintlify](https://www.mintlify.com/docs)
 
 ## Reading paths
 
-New users can follow [quickstart](/getting-started/quickstart), [controller](/agent/controller), and [reports](/agent/reports). Contributors should read [repository map](/architecture/repository-map), [contracts](/reference/contracts), and [testing](/development/testing). Reviewers assessing the central claim should start with [guarantees](/verification/guarantees), [trust boundaries](/architecture/trust-boundaries), and [recorded results](/evaluation/results).
+- **New user:** [quickstart](/getting-started/quickstart), [controller](/agent/controller), [reports](/agent/reports).
+- **Contributor:** [repository map](/architecture/repository-map), [contracts](/reference/contracts), [testing](/development/testing).
+- **Reviewer of the central claim:** [guarantees](/verification/guarantees), [trust boundaries](/architecture/trust-boundaries), [results](/evaluation/results).

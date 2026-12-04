@@ -1,0 +1,56 @@
+---
+title: "Retries and backoff"
+description: "aipm.resilience.with_retries: which errors retry, how long it waits, and where it applies."
+---
+
+`aipm.resilience.with_retries` wraps one network call so a transient blip does not fail a whole module for the day.
+
+```python src/aipm/resilience.py
+def with_retries(
+    fn: Callable[[], T],
+    *,
+    attempts: int = 3,
+    backoff: float = 1.0,
+    label: str = "",
+) -> T
+```
+
+<ParamField body="fn" type="Callable[[], T]" required>
+  A zero-argument callable that performs the request, usually a `lambda: requests.get(...)`.
+</ParamField>
+<ParamField body="attempts" type="int" default="3">
+  Total tries, including the first.
+</ParamField>
+<ParamField body="backoff" type="float" default="1.0">
+  Base delay in seconds. The wait before retry `n` (0-based) is `backoff * 2**n`: 1 s, then 2 s by default.
+</ParamField>
+<ParamField body="label" type="str" default='""'>
+  Prefix for the retry log line, for example `[fred] retrying after 1s (attempt 1/3): ...`.
+</ParamField>
+
+## What retries
+
+| Error | Behavior |
+| --- | --- |
+| `requests.ConnectionError`, `requests.Timeout` | Retry |
+| `requests.HTTPError` with status 429, 500, 502, 503, 504 | Retry |
+| `requests.HTTPError` with any other status (400, 401, 403, 404, ...) | Re-raise immediately |
+| `requests.HTTPError` without a response | Retry |
+| Any other exception | Propagates immediately |
+
+After the last attempt the last retryable exception is re-raised.
+
+<Note>
+`with_retries` only sees an `HTTPError` if `fn` raises one. Most callers call `resp.raise_for_status()` **after** `with_retries` returns, so an HTTP 5xx response is returned, not retried, and then raises outside the wrapper. In practice the helper retries connection failures and timeouts. The tests in `tests/test_resilience.py` exercise the status-code paths with a callable that raises.
+</Note>
+
+## Where it is used
+
+| Module | Wrapped calls |
+| --- | --- |
+| `bls`, `fred`, `eia`, `treasury_fiscal`, `cftc`, `dealer_positioning`, `federal_register`, `congress`, `kalshi`, `ofac_sanctions`, `gpr`, `fed_scrapes` | Every HTTP request |
+| `crypto` | CoinGecko, DefiLlama, Farside requests |
+| `calendar` | The upcoming Treasury auctions request |
+| `market_prices`, `market_movers`, `rss_wires`, `databento_futures` | Not used (yfinance, feedparser, and the Databento client handle their own I/O) |
+
+It is not a global rate limiter and adds no jitter.

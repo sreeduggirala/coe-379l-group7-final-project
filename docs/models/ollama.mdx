@@ -1,43 +1,52 @@
 ---
 title: "Local Ollama setup"
-description: "Run the documented Qwen3-8B endpoint locally."
+description: "Run Qwen3-8B locally through Ollama's OpenAI-compatible API."
 ---
 
-The local path uses Ollama's OpenAI-compatible `/v1` API.
+<Steps>
+  <Step title="Pull and serve">
+    ```bash
+    ollama pull qwen3:8b
+    OLLAMA_CONTEXT_LENGTH=16384 ollama serve
+    ```
+    If an Ollama service is already running (for example the desktop app), set its context length and restart it instead of starting a second server on the same port.
+  </Step>
+  <Step title="Configure .env">
+    ```dotenv .env
+    LLM_BASE_URL=http://localhost:11434/v1
+    LLM_MODEL=qwen3:8b
+    LLM_API_KEY=ollama
+    LLM_THINKING_CONTROL=reasoning_effort
+    LLM_CONTEXT_TOKENS=16384
+    ```
+    `LLM_API_KEY` can be any non-empty string.
+  </Step>
+  <Step title="Smoke-test">
+    ```bash
+    uv run python scripts/llm_smoke.py
+    ```
+  </Step>
+  <Step title="Run">
+    ```bash
+    uv run python -m aipm.controller --as-of 2026-11-20 --report
+    ```
+  </Step>
+</Steps>
 
-```bash
-ollama pull qwen3:8b
-OLLAMA_CONTEXT_LENGTH=16384 ollama serve
-```
+## Context window
 
-If another Ollama service is already running, configure/restart that service with the intended context instead of starting a second instance on the same port.
+The controller budgets for `LLM_CONTEXT_TOKENS` (default 16,384). Its estimate cannot stop the server from silently truncating a prompt if the server's own window is smaller, so keep `OLLAMA_CONTEXT_LENGTH` and `LLM_CONTEXT_TOKENS` equal.
 
-```dotenv
-LLM_BASE_URL=http://localhost:11434/v1
-LLM_MODEL=qwen3:8b
-LLM_API_KEY=ollama
-LLM_THINKING_CONTROL=reasoning_effort
-LLM_CONTEXT_TOKENS=16384
-```
+## Thinking
 
-```bash
-uv run python scripts/llm_smoke.py
-```
-
-## Context and thinking
-
-The controller budgets for 16,384 tokens by default. The endpoint must provide a matching capacity: client estimates cannot prevent a server from truncating a prompt if its own configured context is smaller.
-
-The branch's Ollama support sends `reasoning_effort="none"` when thinking is disabled. The documented local verification found that the default vLLM `chat_template_kwargs` field did not disable Ollama thinking. Treat these observations as version-specific and rerun the smoke test when changing the server.
+Ollama ignores vLLM's `chat_template_kwargs`. `LLM_THINKING_CONTROL=reasoning_effort` makes the client send `reasoning_effort: "none"` whenever thinking is off. See [thinking control](/models/thinking-control).
 
 ## Diagnosing slow runs
 
-Inspect prompt/completion token usage and `model_ms` separately from tools and checker time. A long completion can reflect an active reasoning phase; first-call latency may include model loading. Changing context or disabling reasoning does not change the Lean acceptance rules.
+| Symptom | Look at | Likely cause |
+| --- | --- | --- |
+| Long first call | `latency.model_ms` of the first run | Model loading |
+| High `completion_tokens` on short answers | `usage` in the run record | Thinking still active; check `LLM_THINKING_CONTROL` |
+| Truncated or confused answers late in the loop | `errors`, tool `chars` | Server context smaller than `LLM_CONTEXT_TOKENS` |
 
-There is no fixed runtime guarantee. Hardware, model quantization, context occupancy, and server versions affect throughput. Avoid extrapolating a local smoke result into a complete experiment's measured latency.
-
-## Implementation
-
-- [`.env.example`](https://github.com/sreeduggirala/fable-macro/blob/main/.env.example)
-- [`src/aipm/llm.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/llm.py)
-- [`tests/test_llm.py`](https://github.com/sreeduggirala/fable-macro/blob/main/tests/test_llm.py)
+Throughput depends on hardware, quantization, and context occupancy. Changing context or thinking settings never changes the Lean acceptance rules.

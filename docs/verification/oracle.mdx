@@ -1,0 +1,49 @@
+---
+title: "Python oracle"
+description: "aipm.oracle: an independent Python implementation of the Lean checker, used only for evaluation and testing."
+---
+
+`src/aipm/oracle.py` reimplements `Allocation.lean`, `Freshness.lean`, and `Workflow.lean` in Python. It is **never** used to decide publication. It answers one question for the evaluation: would Lean have accepted this?
+
+## Uses
+
+| Caller | Purpose |
+| --- | --- |
+| `aipm.controller.run` | Stores `oracle` in every `RunResult`, in both checked and baseline mode |
+| `aipm.report` | Flags a baseline publication the oracle rejects ("Lean would have blocked this") |
+| `eval/run_eval.py` | Counts invalid publications for the baseline arm and compares reasons |
+| `tests/test_differential.py` | Compared against the Lean binary on 1,000 generated requests |
+
+If Lean is unavailable, checked mode **rejects**; the oracle's verdict does not substitute.
+
+## Functions
+
+| Function | Lean counterpart | Notes |
+| --- | --- | --- |
+| `alloc_reasons(cfg, c)` | `allocReasons` | Same five reasons, same order |
+| `limit_of(cfg, cls)` | `limitOf` | First matching limit wins |
+| `within_limit(cfg, now, i)` | `withinLimit` | `age = max(0, now - observed_at)` mimics `Nat` subtraction; no limit means stale |
+| `fresh_reasons(cfg, s, c, now)` | `freshReasons` | Same six reasons, same partition of required and cited inputs |
+| `check_all(cfg, s, c, now)` | `checkAll` | Concatenation |
+| `State` | `State` | Frozen dataclass: `name`, `snap`, `cand`, `at`, `reasons`; `terminal` property |
+| `step(cfg, st, e)` | `step` | Same transition table |
+| `run(req) -> CheckerResponse` | `run` + `Main` | Same output as `aipm-check` |
+
+## Equality at publish
+
+Lean compares candidate and snapshot with derived `DecidableEq`. The oracle compares `model_dump(by_alias=True)` of both Pydantic objects, which is equivalent for these plain data models.
+
+## Example
+
+```python
+from aipm import oracle
+from aipm.models import CheckerRequest
+
+req = CheckerRequest.model_validate_json(open("tests/fixtures/checker_request_tampered.json").read())
+print(oracle.run(req).final_state, oracle.run(req).reasons)
+# rejected [<Reason.CandidateChanged: 'CandidateChanged'>]
+```
+
+## Limits
+
+The oracle and Lean were written from the same specification. Agreement shows they implement it the same way; it cannot detect a mistake in the specification itself. The machine-checked proofs apply only to the Lean code.

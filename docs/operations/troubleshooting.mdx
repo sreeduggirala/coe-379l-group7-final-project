@@ -12,6 +12,11 @@ description: "Diagnose collection, model, checker, and report failures."
 | `LLMConfigError` | Base URL, model name, thinking-control value | Correct `.env`; use exact served model and `/v1` base |
 | Model HTTP/schema error | Endpoint capabilities and smoke script | Verify tool calls and JSON-schema support for that endpoint |
 | Tool loop reaches budget | `errors`, tool chars, context setting | Narrow queries; match server/client context before increasing it |
+| `tool loop hit the 8-round limit` in `errors` | `tool_calls` count per round | Raise `--max-tool-rounds`, or accept: the final answer is still requested |
+| `LLMConfigError: LLM_THINKING_CONTROL must be one of ...` | `.env` value | Use `chat_template_kwargs`, `reasoning_effort`, or `none` ([thinking control](/models/thinking-control)) |
+| Every run `MalformedCandidate` | `raw_output`, endpoint JSON-schema support | Run [`scripts/llm_smoke.py`](/models/smoke-test) |
+| EIA module `FAILED` in `coverage_notes` | `EIA_API_KEY` | Set the key or accept the gap; EIA is not required |
+| Mover links all point to the losers page | `movers.csv` `source_url` | Known issue: `norm_movers` compares against `gainers` while rows carry `gainer` |
 | Slow local completion | `model_ms`, completion tokens, server settings | Check active thinking phase and model loading |
 | MCP tool errors | `tool_calls[].is_error`, args, actual snapshot files | Correct names/filters or incomplete input data |
 | Checker missing | `checker_error`, binary override | Run `lake build` from `lean/` |
@@ -34,3 +39,4 @@ Farside HTML, NY Fed/GPR workbooks, and feed formats can change. Kalshi market s
 - [`src/aipm/controller.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/controller.py)
 - [`src/aipm/checker.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/checker.py)
 - [`docs/data_sources.md`](https://github.com/sreeduggirala/fable-macro/blob/main/docs/data_sources.md)
+- [Resilience](/data/resilience): which HTTP failures are retried

@@ -1,0 +1,33 @@
+---
+title: "fed_scrapes"
+description: "NY Fed ACM Treasury term premiums from the published workbook."
+---
+
+`src/aipm/ingest/fed_scrapes.py` downloads the NY Fed ACM term-premium spreadsheet. Other Fed research series (GDPNow, sticky CPI, median CPI) are mirrored on FRED and come through [`fred`](/data/sources/fred) instead.
+
+| | |
+| --- | --- |
+| Server | `macro` |
+| Snapshot file | `macro.csv` |
+| Key / input ID | `NYFED:ACM:term_premium:<NN>Y` / `<key>@<date>` |
+| Class | `daily` |
+| `observed_at` | Next business day, 18:00 New York (assumed; the NY Fed does not document the lag) |
+| Source URL | `fed_scrapes.nyfed_acm_term_premium.url` |
+
+## Behavior
+
+`fetch_acm_term_premium(days_back=730)` downloads the workbook with a browser User-Agent and `with_retries`, parses sheet `ACM Daily`, keeps the last `days_back` days, and maps column prefixes:
+
+| Prefix | Series group |
+| --- | --- |
+| `ACMTP` | `term_premium` |
+| `ACMY` | `fitted_yield` |
+| `ACMRNY` | `risk_neutral_yield` |
+
+The module emits every maturity of all three groups. `norm_macro` then keeps only `NYFED:ACM:term_premium:02Y`, `05Y`, and `10Y`. `HTTPError` prints a warning and returns empty.
+
+<Note>
+The roughly 10 MB `.xls` at a fixed URL has no versioned API. A layout change breaks parsing.
+</Note>
+
+Tools: [`get_series`, `get_liquidity`](/mcp/macro).

@@ -1,0 +1,56 @@
+---
+title: "Lean types and wire format"
+description: "Aipm/Types.lean: the data types shared with Python and their derived JSON encoding."
+---
+
+Field and constructor names in `Aipm/Types.lean` match the JSON contract in `src/aipm/models.py` exactly, so derived `FromJson`/`ToJson` instances produce the wire format without hand-written glue. Unknown JSON fields are ignored by Lean (Python rejects them).
+
+## Encoding rules
+
+| Lean shape | JSON |
+| --- | --- |
+| Structure | Object with the same field names |
+| Nullary constructor (`.daily`, `.MissingInput`) | String (`"daily"`, `"MissingInput"`) |
+| Constructor with named arguments (`.validate (now : Nat)`) | Externally tagged object: `{"validate": {"now": 123}}` |
+| `Nat` | Non-negative integer |
+| `Int` | Integer, so a negative weight parses and is rejected by the checker |
+
+## Types
+
+<AccordionGroup>
+  <Accordion title="Reason (16 constructors)">
+    `MissingInput`, `StaleInput`, `FutureTimestamp`, `UnknownAsset`, `DuplicateAsset`, `NegativeWeight`, `WeightOver100`, `TotalOver100`, `UnpricedAsset`, `UnknownEvidence`, `StaleEvidence`, `MalformedCandidate`, `CandidateChanged`, `SnapshotChanged`, `ExpiredAtPublish`, `InvalidTransition`. Mirrors `aipm.models.Reason`. See [reason codes](/reference/reasons).
+  </Accordion>
+  <Accordion title="FreshnessClass">
+    `daily | news | weekly | monthly | quarterly | reference`.
+  </Accordion>
+  <Accordion title="Weight, Evidence, Candidate">
+    `Weight { asset : String, bps : Int }`, `Evidence { input_id : String, claim : String }`, `Candidate { as_of : String, weights : List Weight, rationale : String, evidence : List Evidence }`. All derive `DecidableEq`, which `step` uses to compare a publish candidate with the approved one.
+  </Accordion>
+  <Accordion title="Input, Snapshot">
+    `Input { id, key : String, cls : FreshnessClass, observed_at : Nat, sha256 : String }` and `Snapshot { snapshot_id : String, inputs : List Input }`. Also `DecidableEq`.
+  </Accordion>
+  <Accordion title="FreshnessLimit, Config">
+    `FreshnessLimit { cls, max_age_s : Nat }`. `Config { assets : List String, total_bps : Nat, limits : List FreshnessLimit, required_keys : List String }`. Because `universe` is a Lean keyword, the field is `assets` and its `FromJson`/`ToJson` instances are written by hand to use the JSON key `"universe"`.
+  </Accordion>
+  <Accordion title="Event">
+    `collected (snapshot)`, `analyzed (candidate)`, `validate (now : Nat)`, `publish (candidate) (snapshot) (now : Nat)`, `fail (reason)`. `Event.name` gives the trace label.
+  </Accordion>
+  <Accordion title="State">
+    `collecting`, `analyzing (snap)`, `validating (snap) (cand)`, `approved (snap) (cand) (at_)`, `published (snap) (cand) (at_)`, `rejected (reasons)`. `approved` and `published` store the exact values that were checked and the check time. `State.name` and `State.reasons` feed the response.
+  </Accordion>
+</AccordionGroup>
+
+## Python counterparts
+
+| Lean | Python (`aipm.models`) |
+| --- | --- |
+| `Reason` | `Reason(str, Enum)` |
+| `FreshnessClass` | `FreshnessClass` literal |
+| `Candidate`, `Weight`, `Evidence` | Same names, `extra="forbid"`, `bps: StrictInt` |
+| `Input`, `Snapshot` | `CheckerInput`, `CheckerSnapshot` |
+| `Config`, `FreshnessLimit` | `CheckerConfig` (field `universe`), `FreshnessLimit` |
+| `Event` constructors | `Collected`, `Analyzed`, `Validate` (field `validate_`, alias `validate`), `Publish`, `Fail` |
+| `TraceStep`, response | `TraceStep`, `CheckerResponse` |
+
+The JSON layout is the contract: if a derived Lean encoding ever diverged, the Lean side would adapt. `tests/test_contracts.py` pins the externally tagged event format, and `tests/test_lean_fixtures.py` runs the binary on committed fixtures.

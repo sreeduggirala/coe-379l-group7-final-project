@@ -1,35 +1,74 @@
 ---
 title: "Computed features"
-description: "Deterministic arithmetic with citable IDs and source lineage."
+description: "Deterministic arithmetic in aipm.features, with citable IDs and input lineage."
 ---
 
-Features are computed in Python before the model runs. Every feature has an ID `FEAT:<subject>:<name>@<date>`, numerical value, description, freshness class, observation timestamp, and contributing `inputs`. Models can cite a feature directly instead of inventing arithmetic from raw observations.
+The model never does arithmetic. `aipm.features.compute_features(prices, macro)` runs during `build_snapshot`, and every result becomes a citable manifest input with `source: "features"`.
 
-## Price features
+## Feature object
+
+```json features.json (one line)
+{"input_id": "FEAT:SPY:ret_20d@2026-11-20", "key": "FEAT:SPY:ret_20d", "subject": "SPY",
+ "name": "ret_20d", "value": 4.1234, "date": "2026-11-20", "cls": "daily",
+ "observed_at": "2026-11-20T21:00:00+00:00",
+ "inputs": ["PRICE:SPY@2026-10-23", "PRICE:SPY@2026-11-20"],
+ "description": "SPY % change over 20 trading day(s)"}
+```
+
+Values round to 4 decimals. `cls` and `observed_at` come from the newest contributing row. `inputs` lists the exact input IDs used.
+
+## Helper functions
+
+| Function | Returns | `None` when |
+| --- | --- | --- |
+| `change(s, lookback)` | Latest minus value `lookback` observations earlier | Not enough history |
+| `pct_change(s, lookback)` | `(latest - base) / abs(base) * 100` | Not enough history or base is 0 |
+| `zscore(s, lookback)` | Latest value's z-score against the `lookback` values before it | Not enough history or zero/NaN std |
+| `realized_vol(s, window=20)` | Sample std of `window` daily log returns × √252 × 100 | Not enough history or any non-positive price |
+| `drawdown(s, window=252)` | `(latest / max - 1) * 100` over the last `window` values, plus peak position | Empty or non-positive peak |
+
+These are ports of the evaluators in the project's earlier trigger engine. Lookbacks count observations, not calendar days. Non-finite results are dropped.
+
+## Price features (`price_features`)
+
+Per ticker in `prices.csv`, using `close`:
 
 | Name | Definition |
 | --- | --- |
-| `ret_1d`, `ret_5d`, `ret_20d` | `(latest - base) / abs(base) * 100`, over observations |
-| `vol_20d` | Sample standard deviation of 20 daily log returns × √252 × 100 |
-| `drawdown_252d` | Percentage below the maximum close in the last up-to-252 observations |
-| `zscore_60d` | Latest close minus mean of the previous 60 closes, divided by their sample standard deviation |
+| `ret_1d`, `ret_5d`, `ret_20d` | `pct_change` over 1, 5, 20 observations |
+| `vol_20d` | `realized_vol` over 20 log returns, annualized % |
+| `drawdown_252d` | % below the max close of the last up to 252 rows |
+| `zscore_60d` | Latest close versus the prior 60 closes |
 
-The feature pipeline uses the `close` column. Lookbacks count observations, not elapsed calendar days. Insufficient history, zero denominators, invalid/nonfinite outputs, or nonpositive prices for log returns omit a feature. Drawdown can use less than a full year when history is short.
+Features use `close`, not `adj_close`, so distributions are not adjusted for. Drawdown uses fewer than 252 rows when history is short.
 
-## Macro features
+## Macro features (`macro_features`)
 
-Absolute changes (`chg_<n>`) and percentage changes (`pct_<n>`) use lookbacks by freshness class: daily 5/20, weekly 1/4, monthly 1/12, quarterly 1/4. Daily series also get `zscore_60`. Irregular Treasury auction series are skipped. A percentage change in an index and a percentage-point change in a yield are different quantities; prompts should preserve the feature's meaning.
+Per `series_id`, skipping `TREASURY:AUCTION*` (irregular). Lookbacks depend on the series class:
 
-Curve features are `10s2s`, `30s10s`, and `10y_minus_ffr`, using FRED DGS10−DGS2, DGS30−DGS10, and DGS10−DFF. They use the latest shared date and return percentage points.
+| Class | Lookbacks | Features |
+| --- | --- | --- |
+| `daily` | 5, 20 | `chg_5`, `pct_5`, `chg_20`, `pct_20`, `zscore_60` |
+| `weekly` | 1, 4 | `chg_1`, `pct_1`, `chg_4`, `pct_4` |
+| `monthly` | 1, 12 | `chg_1`, `pct_1`, `chg_12`, `pct_12` |
+| `quarterly` | 1, 4 | `chg_1`, `pct_1`, `chg_4`, `pct_4` |
 
-## Freshness and evidence
+Both absolute and percent changes are emitted. Absolute change suits rates and spreads; percent change suits levels and indices.
 
-A feature inherits the timestamp and class of its newest contributing observation. The manifest hashes its ID, value, and lineage. Lean sees this metadata and does not expand feature dependencies or reexecute the arithmetic. Old history may contribute to a fresh feature even though the historical rows themselves are not citable. This is deliberate, but not a formal guarantee of source correctness.
+## Curve features (`curve_features`)
 
-Some MCP summaries also compute simple differences, such as CFTC net positions and changes or crypto seven-observation deltas. Those values remain grounded in snapshot rows, but do not necessarily receive a separate `FEAT:` identity. Prefer explicit features when the tool supplies them.
+| ID | Definition |
+| --- | --- |
+| `FEAT:CURVE:10s2s@<date>` | `FRED:DGS10 - FRED:DGS2` |
+| `FEAT:CURVE:30s10s@<date>` | `FRED:DGS30 - FRED:DGS10` |
+| `FEAT:CURVE:10y_minus_ffr@<date>` | `FRED:DGS10 - FRED:DFF` |
 
-## Implementation
+Each uses the latest date both legs share and reports percentage points.
 
-- [`src/aipm/features.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/features.py)
-- [`src/aipm/mcp_servers/macro.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/mcp_servers/macro.py)
-- [`tests/test_features.py`](https://github.com/sreeduggirala/fable-macro/blob/main/tests/test_features.py)
+## Lineage and freshness
+
+Lean sees a feature as one input with its own class and timestamp. It does not expand `inputs` or recompute the value. Old history may feed a fresh feature without being citable itself, which is deliberate. Feature arithmetic is unproved Python.
+
+Some MCP views compute simple differences on the fly (CFTC net positions and week-over-week change, crypto 7-observation change, Kalshi 5-day comparison). Those values have no `FEAT:` ID. Prefer citing feature IDs where the tools provide them.
+
+Tests: `tests/test_features.py` checks trigger-engine parity, volatility edge cases, drawdown peaks, lineage, and curve features on synthetic series.

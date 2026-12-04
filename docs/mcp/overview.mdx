@@ -1,40 +1,74 @@
 ---
 title: "MCP servers"
-description: "Read-only snapshot tools over the Model Context Protocol."
+description: "Three read-only stdio servers that expose one frozen snapshot to the model."
 ---
 
-The prices, news, and macro servers use the official Python MCP SDK v2 `MCPServer` interface and stdio transport. They load one snapshot directory and do not call providers. The model receives broader context through tools than Lean's selected required/held/cited metadata subset.
+The `prices`, `news`, and `macro` servers use the official Python MCP SDK v2 `MCPServer` API over stdio. Each loads one snapshot directory and never fetches from a provider, so the model sees only what the snapshot holds.
+
+```mermaid
+flowchart LR
+    subgraph Snapshot["snapshots/DATE/"]
+        PR[prices.csv]
+        CR[crypto.csv]
+        MV[movers.csv]
+        FE[features.json]
+        NW[news.jsonl]
+        CA[calendar.jsonl]
+        SA[sanctions.jsonl]
+        MA[macro.csv]
+        PO[positioning.csv]
+        MF[manifest.json]
+    end
+    PR & CR & MV & FE --> P[aipm-prices<br/>7 tools]
+    NW & CA & SA --> N[aipm-news<br/>4 tools]
+    MA & PO & FE --> M[aipm-macro<br/>5 tools]
+    MF --> P & N & M
+```
+
+| Server | Module | MCP name | Tools |
+| --- | --- | --- | --- |
+| `prices` | `aipm.mcp_servers.prices` | `aipm-prices` | [`list_assets`, `get_prices`, `get_features`, `get_market_context`, `get_movers`, `get_crypto`, `get_prediction_markets`](/mcp/prices) |
+| `news` | `aipm.mcp_servers.news` | `aipm-news` | [`get_headlines`, `get_fed_communications`, `get_regulatory`, `get_calendar`](/mcp/news) |
+| `macro` | `aipm.mcp_servers.macro` | `aipm-macro` | [`list_series`, `get_series`, `get_macro_dashboard`, `get_positioning`, `get_liquidity`](/mcp/macro) |
+
+`aipm.mcp_servers.SERVERS` maps each name to its module for the controller. Every module exposes `build_server(snapshot_dir=None) -> MCPServer` and `main()`, which calls `build_server().run("stdio")`. All tools register with `structured_output=False` and return one compact JSON string.
+
+## Run a server standalone
 
 ```bash
 AIPM_SNAPSHOT=snapshots/2026-11-20 uv run python -m aipm.mcp_servers.prices
 ```
 
-Replace `prices` with `news` or `macro` for the other servers. The controller starts and closes these subprocesses automatically. Standalone startup requires `AIPM_SNAPSHOT` containing `manifest.json`.
-
-## Response envelope
-
-Tools return compact JSON text containing `snapshot_id`, `as_of`, and `reference_time`. Observation items generally carry `input_id`, UTC `observed_at`, `age_d`, `stale`, and `citable`. An item without a usable timestamp may only carry an ID and `citable: false`.
-
-`citable` means the ID exists in the manifest, not that the claim is true or that the observation passes every rule. `stale` is evaluated at the tool's reference time; Lean independently evaluates selected inputs at the request time. History outside the manifest is context only and produces `UnknownEvidence` if cited.
-
-## Store implementation
-
-`Store` lazily loads CSV/JSONL/features with cached properties, indexes manifest entries by ID, and groups features by subject. It tolerates absent files at the read layer, but tools that assume required columns can still fail on incomplete snapshots. Such failures are tool errors or controller-recorded exceptions, not fabricated empty observations.
-
-## Tool routing
-
-The controller namespaces tool names as `prices__get_prices`, `news__get_headlines`, or `macro__get_series` before converting MCP schemas to OpenAI function definitions. The reverse mapping routes calls to the correct client. Tool arguments must decode to JSON objects. Unknown names or invalid arguments produce error messages for the model.
+Replace `prices` with `news` or `macro`. Without `AIPM_SNAPSHOT`, or if the directory lacks `manifest.json`, startup raises `RuntimeError`.
 
 ## Inspect interactively
 
+Requires Node.js.
+
 ```bash
-npx @modelcontextprotocol/inspector   -e AIPM_SNAPSHOT="$PWD/tests/fixtures/snapshot_small/2026-11-20"   uv run python -m aipm.mcp_servers.macro
+npx @modelcontextprotocol/inspector \
+  -e AIPM_SNAPSHOT="$PWD/tests/fixtures/snapshot_small/2026-11-20" \
+  uv run python -m aipm.mcp_servers.macro
 ```
 
-This fixture is synthetic. Use it to inspect schemas and behavior, not to make market claims. Tool-specific limits are listed in [prices](/mcp/prices), [news](/mcp/news), and [macro](/mcp/macro).
+The `snapshot_small` fixture is synthetic. Use it to inspect schemas and behavior, not to make market claims.
 
-## Implementation
+## Use from another MCP client
 
-- [`src/aipm/mcp_servers/__init__.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/mcp_servers/__init__.py)
-- [`src/aipm/mcp_servers/_store.py`](https://github.com/sreeduggirala/fable-macro/blob/main/src/aipm/mcp_servers/_store.py)
-- [`tests/test_mcp_servers.py`](https://github.com/sreeduggirala/fable-macro/blob/main/tests/test_mcp_servers.py)
+```json Client config entry
+{"command": "uv", "args": ["run", "python", "-m", "aipm.mcp_servers.prices"],
+ "env": {"AIPM_SNAPSHOT": "/abs/path/snapshots/2026-11-20"}}
+```
+
+## Tool routing in the controller
+
+The controller prefixes tool names with the server (`prices__get_prices`, `news__get_headlines`, `macro__get_series`) via `aipm.llm.mcp_tools_to_openai`, and splits them back with `split_tool_name`. An unknown prefix, invalid JSON arguments, or a crashing tool becomes an error string sent back to the model and recorded with `is_error: true`.
+
+## Reply size
+
+Measured on `snapshots/2026-11-20`: `get_prices` (SPY, default lookback) returns about 2,000 characters, `get_market_context` 5,300, `get_headlines` 7,300, `get_macro_dashboard` 7,500, `get_liquidity` 9,600, `list_series` 9,900, and `list_assets` with no group 11,900, just under the controller's 12,000-character truncation limit. Lists are capped (`limit` at most 30 or 40, `lookback` at most 260 for prices and 60 for macro), summaries are cut to 200 characters, and numbers are rounded to 4 decimals (2 for `list_assets` features).
+
+<CardGroup cols={2}>
+  <Card title="Snapshot store" icon="database" href="/mcp/store">The shared `Store` class and the freshness envelope on every item.</Card>
+  <Card title="Tests" icon="flask" href="/development/testing">`tests/test_mcp_servers.py` calls every tool through the SDK's in-memory client.</Card>
+</CardGroup>

@@ -1,0 +1,57 @@
+---
+title: "Lean tests and differential testing"
+description: "Build-time #guard checks in Aipm/Tests.lean and the Hypothesis comparison against the Python oracle."
+---
+
+Proofs establish the properties; tests catch specification mistakes the proofs would faithfully preserve. Three layers check the checker.
+
+| Layer | Where | Runs |
+| --- | --- | --- |
+| `#guard` unit checks | `lean/Aipm/Tests.lean` | Every `lake build` |
+| Fixture and failure-contract tests | `tests/test_lean_fixtures.py`, `tests/test_checker.py` | `uv run pytest` (Lean tests skip if the binary is absent) |
+| Differential testing | `tests/test_differential.py` | `uv run pytest`, 1,000 Hypothesis examples |
+
+## `Aipm/Tests.lean`
+
+A small world: assets `SPY`, `TLT`, `GLD`, `IBIT`, `ETHA`; limits daily 4 days, news 7 days, monthly 45 days; required keys `PRICE:SPY` and `FRED:CPIAUCSL`; `t0 = 1_800_000_000`. `happy c s tv tp` builds the four normal events, and `outcome` returns the final state name and reasons. A failing `#guard` fails the build.
+
+| Group | Cases |
+| --- | --- |
+| Accepted | Happy path; 100% cash; exactly 100%; one asset at 100% (`IBIT`); SPY exactly at the 4-day limit; unheld `GLD` at 0 bps without a price; `cashBps` of the good candidate is 1,000 |
+| Allocation | `TSLA` gives `[UnknownAsset, UnpricedAsset]`; duplicate SPY; negative weight; 10,001 bps gives `[WeightOver100, TotalOver100]`; total 10,001 |
+| Freshness and evidence | SPY one second over the limit; missing SPY; held GLD without a price; future-dated SPY; cited stale Fed headline (`StaleEvidence`); unknown cited ID; uncited input of a class with no limit (`StaleInput`) |
+| Workflow | Edited candidate at publish (`CandidateChanged`); different snapshot (`SnapshotChanged`); publish 4 days later (`[ExpiredAtPublish, StaleInput]`); publish without validate (`InvalidTransition`); `fail MalformedCandidate`; second publish stays `published` with `InvalidTransition` in the last trace step |
+
+## Fixture tests
+
+| Test | Checks |
+| --- | --- |
+| `test_lean_output_matches_expected` | The binary's output on `checker_request_valid.json` and `checker_request_tampered.json` equals `tests/fixtures/expected.json` |
+| `test_malformed_request_exits_2` | An unparseable request exits 2 |
+| `test_checker.py` | `normal_path_request` reproduces the committed fixture; malformed and expiry paths; Lean and oracle agree on fixtures; missing binary, timeout, nonzero exit, and bad JSON each raise `CheckerError` |
+
+## Differential testing
+
+`test_lean_matches_oracle` generates `CheckerRequest`s with Hypothesis (`max_examples=1000`, no deadline) and asserts `run_checker(req).response == oracle.run(req)`: same final state, same reasons in the same order, same full trace.
+
+<AccordionGroup>
+  <Accordion title="What the generator covers">
+    - **Worlds:** two thirds "coherent" (config, snapshot, and candidate built to land near rule boundaries), one third random.
+    - **Boundaries:** ages at limit minus 1, at limit, and plus 1; future timestamps; weights near 0 and the total; duplicate and unknown assets; present and absent citations; duplicate freshness limits for one class.
+    - **Workflow modes:** normal (most common), tampered publish candidate or snapshot, a dropped event, swapped events, an inserted `fail`, extra random events, and fully random sequences.
+    - **Publish delays:** 0, 1, 10, 60, and 101 seconds after validation.
+  </Accordion>
+  <Accordion title="Reading a failure">
+    The assertion message prints the request JSON (with aliases), Lean's response, and the oracle's response. Replay with `lean/.lake/build/bin/aipm-check` on that JSON. Hypothesis `event()` labels report world, mode, final state, and reasons for coverage statistics (`pytest --hypothesis-show-statistics`).
+  </Accordion>
+</AccordionGroup>
+
+The whole module is skipped when `checker_bin()` does not exist.
+
+## Evaluation cases as tests
+
+`tests/test_eval_cases.py` (123 tests) runs every one of the 40 [evaluation cases](/evaluation/case-catalog) through the oracle and Lean, checks the expected outcome, checks the baseline publishes exactly when output parses, and asserts zero invalid publications with the checker. It also verifies the committed case files match `eval/build_cases.py`.
+
+<Note>
+Agreement between Lean and the oracle is evidence that the implementations match, not that the specification is right. Both were written from the same plain-language spec.
+</Note>
