@@ -1,0 +1,11 @@
+input_id,observed_at,source,date,direction,rank,ticker,name,pct_change,price,volume
+MOVER:gainer:1@2026-12-03,2026-12-03T21:00:00+00:00,market_movers,2026-12-03,gainer,1,NTSK,"Netskope, Inc.",30.7556,37.03,28262661
+MOVER:gainer:2@2026-12-03,2026-12-03T21:00:00+00:00,market_movers,2026-12-03,gainer,2,QNT,Quantinuum Inc.,27.6426,56.15,12158508
+MOVER:gainer:3@2026-12-03,2026-12-03T21:00:00+00:00,market_movers,2026-12-03,gainer,3,IONQ,"IonQ, Inc.",20.3195,34.64,81799464
+MOVER:gainer:4@2026-12-03,2026-12-03T21:00:00+00:00,market_movers,2026-12-03,gainer,4,BIIB,Biogen Inc.,18.7084,308.25,5834839
+MOVER:gainer:5@2026-12-03,2026-12-03T21:00:00+00:00,market_movers,2026-12-03,gainer,5,FFIV,"F5, Inc.",18.1418,391.9,2850316
+MOVER:loser:1@2026-12-03,2026-12-03T21:00:00+00:00,market_movers,2026-12-03,loser,1,VSXY,Victorias Secret & Co.,-28.3245,69.26,12995549
+MOVER:loser:2@2026-12-03,2026-12-03T21:00:00+00:00,market_movers,2026-12-03,loser,2,DXCM,"DexCom, Inc.",-15.9243,71.54,17611175
+MOVER:loser:3@2026-12-03,2026-12-03T21:00:00+00:00,market_movers,2026-12-03,loser,3,MSTR,Strategy Inc,-15.4936,70.96,94753225
+MOVER:loser:4@2026-12-03,2026-12-03T21:00:00+00:00,market_movers,2026-12-03,loser,4,BLSH,Bullish,-12.6633,17.38,3376023
+MOVER:loser:5@2026-12-03,2026-12-03T21:00:00+00:00,market_movers,2026-12-03,loser,5,HRL,Hormel Foods Corporation,-11.5995,19.51,22472746
