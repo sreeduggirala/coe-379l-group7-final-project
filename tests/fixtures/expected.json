@@ -1,0 +1,58 @@
+{
+  "checker_request_valid.json": {
+    "final_state": "published",
+    "reasons": [],
+    "trace": [
+      {
+        "event": "collected",
+        "state": "analyzing",
+        "reasons": []
+      },
+      {
+        "event": "analyzed",
+        "state": "validating",
+        "reasons": []
+      },
+      {
+        "event": "validate",
+        "state": "approved",
+        "reasons": []
+      },
+      {
+        "event": "publish",
+        "state": "published",
+        "reasons": []
+      }
+    ]
+  },
+  "checker_request_tampered.json": {
+    "final_state": "rejected",
+    "reasons": [
+      "CandidateChanged"
+    ],
+    "trace": [
+      {
+        "event": "collected",
+        "state": "analyzing",
+        "reasons": []
+      },
+      {
+        "event": "analyzed",
+        "state": "validating",
+        "reasons": []
+      },
+      {
+        "event": "validate",
+        "state": "approved",
+        "reasons": []
+      },
+      {
+        "event": "publish",
+        "state": "rejected",
+        "reasons": [
+          "CandidateChanged"
+        ]
+      }
+    ]
+  }
+}

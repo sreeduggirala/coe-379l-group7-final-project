@@ -80,26 +80,54 @@ tests/               pytest (offline only)
 
 ## Shared contracts (frozen in PR 3; every track builds against them)
 
+The source of truth is `src/aipm/models.py` (Pydantic) and `config/portfolio.yaml`. The generated JSON Schemas live in `schemas/`, and the worked examples in `tests/fixtures/` (regenerate them with `tests/fixtures/build_fixtures.py`).
+
 **`config/portfolio.yaml`**
-- `universe`: `SPY, QQQ, IWM, EFA, TLT, IEF, LQD, HYG, GLD` plus implicit `CASH`.
-- `freshness_days`: `daily_price: 4, news: 7, weekly: 10, monthly: 45, quarterly: 120`. The first three are from the proposal. `weekly` and `quarterly` are needed because we now ingest weekly CFTC/EIA/claims and quarterly GDP. Disclose this in the report.
-- `required_inputs`: closing price for every universe ETF, `FRED:DGS10`, `FRED:CPIAUCSL`, `FRED:UNRATE`, `FRED:DFF`, and at least one Fed headline. Other sources are optional evidence: a stale or missing optional source is dropped from evidence and does not cause a rejection.
+- **Universe: 63 liquid US-listed assets in 9 groups.** Groups are labels for prompts and reports only; they impose **no caps**. The checker enforces the proposal's rules (0 ≤ each weight ≤ 100%, total ≤ 100%), and `CASH` is implicit (`10000 − Σ`). The mandate is long-only and unlevered, with no leveraged/inverse ETFs and no VIX products.
 
-**Snapshot** (`snapshots/<as_of>/`): `manifest.json` lists `{input_id, source, kind, freshness_class, observed_at (UTC ISO; source publication/observation time, not download time), source_url, sha256}`, plus `prices.csv`, `macro.csv`, `news.jsonl`, `positioning.csv`, `calendar.jsonl` and `features.json`.
+  | Group | Assets |
+  |---|---|
+  | us_broad_equity | SPY QQQ IWM RSP |
+  | us_sectors | the 11 Select Sector SPDRs (XLK … XLC) |
+  | industries_themes | SMH (semis), IGV (software), KBE/KRE (banks), XBI, ITA, ITB, IYT, CIBR, ICLN, URA (uranium), REMX (rare earths), LIT, GDX, COPX, XOP, OIH |
+  | international_equity | EFA EEM FXI EWJ INDA EWZ |
+  | fixed_income | SHY IEF TLT TIP LQD HYG EMB |
+  | commodities | GLD SLV PPLT PALL CPER USO UNG DBA DBC |
+  | crypto | IBIT ETHA (spot BTC/ETH) |
+  | single_stocks | AAPL MSFT NVDA GOOGL AMZN META |
+  | currency | UUP |
 
-**Candidate** (model output, Pydantic + JSON Schema):
+  No position or asset-class caps: any cap value would be an arbitrary policy choice, and rejections it caused would be artifacts of that choice rather than real validity, freshness or integrity failures.
+
+  `market_prices.all_tickers()` fetches every universe asset automatically, so the universe is defined only in `portfolio.yaml`.
+- `freshness_days`: `daily: 4, news: 7, weekly: 10, monthly: 45, quarterly: 120, reference: 7`. Daily, news and monthly come from the proposal. Weekly and quarterly cover the CFTC/EIA/claims and GDP series. `reference` is for items that have no source timestamp (calendar, OFAC delta rows), whose `observed_at` is the snapshot's as-of time.
+- `required_keys`: `PRICE:SPY` (the benchmark), `FRED:DGS10`, `FRED:DFF`, `FRED:CPIAUCSL`, `FRED:UNRATE`, `NEWS:FED`. Every Fed feed item shares the key `NEWS:FED`, so the requirement means "at least one fresh Fed headline". In addition, **every asset with a nonzero weight must have a fresh price** (`UnpricedAsset`), so a missing quote for an ETF the portfolio doesn't hold doesn't block publication. Other sources are optional evidence.
+
+**Inputs: `key` vs `id`.** A `key` names a series (`PRICE:SPY`, `FRED:CPIAUCSL`). An `id` names one observation of it (`PRICE:SPY@2026-11-20`, `FRED:CPIAUCSL@2026-10`, `NEWS:FED:<hash>`). The model cites `id`s.
+
+**`observed_at`** is the source's own timestamp: bar close for prices, `pubDate` for news, and the **release** time for macro series (the ALFRED `realtime_start` of the first vintage), never the start of the reference period. Without this, October CPI would be dated Oct 1 and always look stale against the 45-day limit.
+
+**Snapshot** (`snapshots/<as_of>/manifest.json` → `SnapshotManifest`): `{snapshot_id, as_of, created_at, mode: live|as_of, coverage_notes[], inputs: [{id, key, cls, observed_at, source, source_url, sha256, period}]}`, plus the data files written in PR 7.
+
+**Candidate** (model output, `schemas/candidate.schema.json`, passed as `response_format`):
 ```json
-{"as_of":"2026-11-20","weights_bps":{"SPY":3500,"TLT":2000,"GLD":1000},
- "rationale":"...", "evidence":[{"input_id":"FRED:CPIAUCSL@2026-10","claim":"..."}]}
+{"as_of":"2026-11-20",
+ "weights":[{"asset":"SPY","bps":3500},{"asset":"IEF","bps":2000}],
+ "rationale":"...",
+ "evidence":[{"input_id":"FRED:CPIAUCSL@2026-10","claim":"..."}]}
 ```
-Weights are JSON integers, parsed as `Int` so a negative weight is a reportable rejection rather than a parse error. Cash is `10000 − Σ`.
+- Weights are a **list**, because a JSON object would silently merge duplicate keys and hide `DuplicateAsset`.
+- `bps` is a strict integer with no sign or range limit. A float fails parsing (→ `fail(MalformedCandidate)`), while a negative integer or an unknown asset parses and reaches Lean, which rejects it. The schema deliberately does not restrict `asset` to the universe, so the "without checker" baseline isn't artificially safe.
+- Extra fields are forbidden, so a reply containing `"state": "approved"` is malformed.
 
-**Checker I/O**:
-- Request: `{config, snapshot_inputs, events:[...]}`. Events are `Collected(snapshot)`, `Analyzed(candidate)`, `Validate(now)`, `Publish(candidate, snapshot, now)` and `Fail(reason)`.
-- Response: `{final_state, reasons[], trace[]}`.
-- Python builds the normal event list. Failure injection builds tampered lists, for example a `Publish` carrying a modified candidate.
+**Checker I/O** (`aipm-check` stdin/stdout; all times are integer Unix seconds and limits are seconds):
+- Request: `{config: {universe: [tickers], total_bps, limits: [{cls, max_age_s}], required_keys}, events: [...]}`.
+- Events are externally tagged, which matches Lean's derived JSON: `{"collected":{"snapshot":S}}`, `{"analyzed":{"candidate":C}}`, `{"validate":{"now":t}}`, `{"publish":{"candidate":C,"snapshot":S,"now":t}}`, `{"fail":{"reason":R}}`.
+- The checker snapshot `S = {snapshot_id, inputs: [{id, key, cls, observed_at, sha256}]}` holds the latest observation of each required key, the latest price of each held asset, and every cited input (`CheckerSnapshot.from_manifest`). Lean requires all of them to be fresh. A cited id that is missing from the snapshot gives `UnknownEvidence`.
+- Response: `{final_state, reasons[], trace: [{event, state, reasons[]}]}`. States are `collecting | analyzing | validating | approved | published | rejected`.
+- Python builds the normal event list. Failure injection builds tampered lists, for example a `publish` carrying an edited candidate. The expected outputs for both fixture requests are in `tests/fixtures/expected.json`.
 
-**Rejection reasons** (one enum shared by Lean and Python): `MissingInput, StaleInput, FutureTimestamp, UnknownAsset, DuplicateAsset, NegativeWeight, WeightOver100, TotalOver100, UnknownEvidence, StaleEvidence, MalformedCandidate, CandidateChanged, SnapshotChanged, ExpiredAtPublish, InvalidTransition`.
+**Rejection reasons** (`Reason`, one enum shared by Lean and Python): `MissingInput, StaleInput, FutureTimestamp, UnknownAsset, DuplicateAsset, NegativeWeight, WeightOver100, TotalOver100, UnpricedAsset, UnknownEvidence, StaleEvidence, MalformedCandidate, CandidateChanged, SnapshotChanged, ExpiredAtPublish, InvalidTransition`.
 
 ---
 
@@ -174,7 +202,7 @@ Suggested roles (fill in names in `docs/ROLES.md`): **A** Lean specification and
 
 ### PR 2: `chore/strip-newsletter`
 - Delete `draft.py`, `verify.py`, `publish.py`, `notify_slack.py`, `notify_telegram.py`, `formatting.py`, `scorecard.py`, `context.py`, `storage/`, `issues/`, `launchd/`, `scripts/{daily,intraday}.sh`, `scripts/{run_issue,trigger_alert,run_snapshot}.py`, `deploy/modal_app.py`, `docs/{book,regime_state,scheduling}.md`, `config/triggers.yaml`, and the tests for those modules (`test_storage`, `test_scorecard`, `test_formatting`, `test_context`, `test_triggers`). Git history keeps all of it.
-- Move `src/fable_macro/` to `src/aipm/` and keep `config.py`, `resilience.py` and `ingest/*` unchanged apart from import paths. Keep `triggers.py` as `src/aipm/_legacy_triggers.py` until PR 7 ports its pure evaluators (`_level_above` through `_zscore_below`).
+- Move `src/fable_macro/` to `src/aipm/` and keep `config.py`, `resilience.py` and `ingest/*` unchanged apart from import paths. Add `aipm.ingest.REGISTRY`, which maps each module to its MCP server. Delete `triggers.py`, which imported the storage layer; PR 7 ports its pure evaluators from `git show d1dfae0:src/fable_macro/triggers.py`.
 - `pyproject.toml`: drop `supabase` and `markdown`. Add `mcp`, `jinja2` and `hypothesis` (dev). `.env.example`: remove Supabase, Grok, Slack and Telegram; add `LLM_*`.
 - Add GitHub Actions for Python: `uv sync`, then `uv run pytest`. Tests are offline only; the remaining ingest tests already use `responses` mocks.
 - Stub the README with the new one-paragraph description.
@@ -182,7 +210,7 @@ Suggested roles (fill in names in `docs/ROLES.md`): **A** Lean specification and
 
 ### PR 3: `feat/contracts` (merge today; unblocks every track)
 - `config/portfolio.yaml`, `src/aipm/models.py` (Pydantic `Candidate`, `ManifestInput`, `CheckerRequest`, `CheckerResponse`, `Reason` enum), `schemas/*.json` generated from the models, and `tests/fixtures/{valid_candidate,snapshot_min}.json`.
-- Add the universe ETFs to `config/sources.yaml` `market_prices.tickers` (SPY, QQQ, IWM, EFA, IEF, GLD; TLT, LQD and HYG are already there). Add the Fed RSS feeds to `rss_wires.feeds` (federalreserve.gov `press_all.xml`, `speeches.xml`, `press_monetary.xml`; verify the URLs).
+- Add the universe ETFs to `config/sources.yaml` `market_prices.tickers` (SPY, QQQ, IWM, EFA, IEF, GLD; TLT, LQD and HYG are already there). Add the Fed RSS feeds to `rss_wires.feeds` (federalreserve.gov `press_all.xml`, `speeches.xml`, `press_monetary.xml`; verified 2026-12-03, items reach back to early October).
 - Acceptance: the fixtures validate against the schemas, and the team signs off on the contracts.
 
 ### PR 4: `lean/spec-checker`
@@ -204,9 +232,9 @@ Suggested roles (fill in names in `docs/ROLES.md`): **A** Lean specification and
 - Acceptance: the differential test passes, and CI builds Lean before running pytest.
 
 ### PR 7: `feat/snapshots`
-- `src/aipm/snapshot.py`: reuse the `_MODULES` registry pattern from the old `scripts/run_snapshot.py`, run every ingest module, and write `snapshots/<as_of>/`. Every row gets `observed_at` from the source timestamp (FRED `date`, RSS `published_parsed`, yfinance bar date) and a `source_url`. Each module fails independently.
+- `src/aipm/snapshot.py`: use `aipm.ingest.REGISTRY` and `fetcher()` to run every ingest module, and write `snapshots/<as_of>/`. Every row gets `observed_at` from the source timestamp (FRED `date`, RSS `published_parsed`, yfinance bar date) and a `source_url`. Each module fails independently.
 - **Point-in-time as-of mode** (`--as-of YYYY-MM-DD`): filter all rows to `observed_at ≤ as_of`. For FRED, use ALFRED `realtime_start=realtime_end=as_of` to avoid look-ahead (extend `fred.fetch_series` with an optional `realtime` parameter). Federal Register queries by date. RSS wires and the Fed feeds only return recent items, so historical snapshots have thinner news; record that in the manifest and the report.
-- `src/aipm/features.py`: 1-, 5- and 20-day returns, 20-day volatility, drawdown, z-scores (ported from the evaluators in `triggers.py`), macro MoM and YoY changes, and curve slopes. This keeps the numbers computed in Python, not by the model.
+- `src/aipm/features.py`: 1-, 5- and 20-day returns, 20-day volatility, drawdown, z-scores (ported from the evaluators in the deleted `triggers.py`; see `git show d1dfae0:src/fable_macro/triggers.py`), macro MoM and YoY changes, and curve slopes. This keeps the numbers computed in Python, not by the model.
 - Trim lookbacks (about 260 trading days for prices, 5 years for macro) so each snapshot stays under ~2 MB.
 - **Do this immediately:** start live daily capture (Dec 4–9), and backfill as-of snapshots for 20 trading days in Oct–Nov 2026.
 - Acceptance: 20 or more snapshot directories are committed, each with a manifest that validates against the schema.

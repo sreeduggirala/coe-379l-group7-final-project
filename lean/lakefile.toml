@@ -1,0 +1,10 @@
+name = "aipm"
+version = "0.1.0"
+defaultTargets = ["Aipm", "aipm-check"]
+
+[[lean_lib]]
+name = "Aipm"
+
+[[lean_exe]]
+name = "aipm-check"
+root = "Main"

@@ -1,0 +1,442 @@
+{
+  "config": {
+    "universe": [
+      "SPY",
+      "QQQ",
+      "IWM",
+      "RSP",
+      "XLK",
+      "XLF",
+      "XLE",
+      "XLV",
+      "XLI",
+      "XLY",
+      "XLP",
+      "XLU",
+      "XLB",
+      "XLRE",
+      "XLC",
+      "SMH",
+      "IGV",
+      "KBE",
+      "KRE",
+      "XBI",
+      "ITA",
+      "ITB",
+      "IYT",
+      "CIBR",
+      "ICLN",
+      "URA",
+      "REMX",
+      "LIT",
+      "GDX",
+      "COPX",
+      "XOP",
+      "OIH",
+      "EFA",
+      "EEM",
+      "FXI",
+      "EWJ",
+      "INDA",
+      "EWZ",
+      "SHY",
+      "IEF",
+      "TLT",
+      "TIP",
+      "LQD",
+      "HYG",
+      "EMB",
+      "GLD",
+      "SLV",
+      "PPLT",
+      "PALL",
+      "CPER",
+      "USO",
+      "UNG",
+      "DBA",
+      "DBC",
+      "IBIT",
+      "ETHA",
+      "AAPL",
+      "MSFT",
+      "NVDA",
+      "GOOGL",
+      "AMZN",
+      "META",
+      "UUP"
+    ],
+    "total_bps": 10000,
+    "limits": [
+      {
+        "cls": "daily",
+        "max_age_s": 345600
+      },
+      {
+        "cls": "news",
+        "max_age_s": 604800
+      },
+      {
+        "cls": "weekly",
+        "max_age_s": 864000
+      },
+      {
+        "cls": "monthly",
+        "max_age_s": 3888000
+      },
+      {
+        "cls": "quarterly",
+        "max_age_s": 10368000
+      },
+      {
+        "cls": "reference",
+        "max_age_s": 604800
+      }
+    ],
+    "required_keys": [
+      "PRICE:SPY",
+      "FRED:DGS10",
+      "FRED:DFF",
+      "FRED:CPIAUCSL",
+      "FRED:UNRATE",
+      "NEWS:FED"
+    ]
+  },
+  "events": [
+    {
+      "collected": {
+        "snapshot": {
+          "snapshot_id": "2026-11-20-fixture",
+          "inputs": [
+            {
+              "id": "FRED:BAMLH0A0HYM2@2026-11-19",
+              "key": "FRED:BAMLH0A0HYM2",
+              "cls": "daily",
+              "observed_at": 1795183200,
+              "sha256": "809bba3cf68daa948067f4018950f4ebb04cf738f921fec0d8f3cc00d230322a"
+            },
+            {
+              "id": "FRED:CPIAUCSL@2026-10",
+              "key": "FRED:CPIAUCSL",
+              "cls": "monthly",
+              "observed_at": 1794490200,
+              "sha256": "002fc885d4bc5f2d237c34002a243bdfa7669196926f3bf11b8be96326eba76d"
+            },
+            {
+              "id": "FRED:DFF@2026-11-19",
+              "key": "FRED:DFF",
+              "cls": "daily",
+              "observed_at": 1795179600,
+              "sha256": "86e6f7116e3bf4e5eda6f8b47378ddc471878877107ef0ff3dfff7599290b748"
+            },
+            {
+              "id": "FRED:DGS10@2026-11-19",
+              "key": "FRED:DGS10",
+              "cls": "daily",
+              "observed_at": 1795205700,
+              "sha256": "fad2acd1d2f42acf6d824f5f0cdfee28271a03b8b501187a118154b2ef14cbec"
+            },
+            {
+              "id": "FRED:UNRATE@2026-10",
+              "key": "FRED:UNRATE",
+              "cls": "monthly",
+              "observed_at": 1793971800,
+              "sha256": "8bb46b70ffaa15110ce5eb150a45632d7d8a8717f922322e631444f68ff4a610"
+            },
+            {
+              "id": "NEWS:FED:3f9a1c0e7b21",
+              "key": "NEWS:FED",
+              "cls": "news",
+              "observed_at": 1795114800,
+              "sha256": "89a1bc0d86c6162ec86f09af21a61a160dc6da6c98518d59c18f60b46ca193f0"
+            },
+            {
+              "id": "PRICE:GLD@2026-11-20",
+              "key": "PRICE:GLD",
+              "cls": "daily",
+              "observed_at": 1795208400,
+              "sha256": "c608b1b27852469e5e665aaf34a0f5de37199038da28fea2008d13324d4a7b4b"
+            },
+            {
+              "id": "PRICE:IBIT@2026-11-20",
+              "key": "PRICE:IBIT",
+              "cls": "daily",
+              "observed_at": 1795208400,
+              "sha256": "f9d07df4784b4b415eabcab20f961bb91292a141b11520fe42366e223969d395"
+            },
+            {
+              "id": "PRICE:IEF@2026-11-20",
+              "key": "PRICE:IEF",
+              "cls": "daily",
+              "observed_at": 1795208400,
+              "sha256": "ea48581febff0f8d914a2b1e0b2ad36ed333f2a9281e53c60130f523ba39e1a7"
+            },
+            {
+              "id": "PRICE:IGV@2026-11-20",
+              "key": "PRICE:IGV",
+              "cls": "daily",
+              "observed_at": 1795208400,
+              "sha256": "ffcc5d4aab70d2212a02b76b2acdd6467bd056da2a866b1032b94a79b0c1ffe6"
+            },
+            {
+              "id": "PRICE:SMH@2026-11-20",
+              "key": "PRICE:SMH",
+              "cls": "daily",
+              "observed_at": 1795208400,
+              "sha256": "35cced278720387acaffae742fa6917ca2664afe27b7ac8fa21ad1902edf4fc0"
+            },
+            {
+              "id": "PRICE:SPY@2026-11-20",
+              "key": "PRICE:SPY",
+              "cls": "daily",
+              "observed_at": 1795208400,
+              "sha256": "57a8d302a6b25a5dee0aadcdcedbed30e4b44c66a4bf7755e1591cd840206f03"
+            },
+            {
+              "id": "PRICE:TLT@2026-11-20",
+              "key": "PRICE:TLT",
+              "cls": "daily",
+              "observed_at": 1795208400,
+              "sha256": "d0b6e4b4233dbe28c176e486a0d17abd43bb19fb2b3c59420b6e1da455008020"
+            },
+            {
+              "id": "PRICE:XLF@2026-11-20",
+              "key": "PRICE:XLF",
+              "cls": "daily",
+              "observed_at": 1795208400,
+              "sha256": "acfb8df2f530ef5602613cdd81aec49aca7a15d02dba4c3a7c8d96edbac4f25c"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "analyzed": {
+        "candidate": {
+          "as_of": "2026-11-20",
+          "weights": [
+            {
+              "asset": "SPY",
+              "bps": 3000
+            },
+            {
+              "asset": "SMH",
+              "bps": 800
+            },
+            {
+              "asset": "IGV",
+              "bps": 500
+            },
+            {
+              "asset": "XLF",
+              "bps": 700
+            },
+            {
+              "asset": "IEF",
+              "bps": 2000
+            },
+            {
+              "asset": "TLT",
+              "bps": 800
+            },
+            {
+              "asset": "GLD",
+              "bps": 1000
+            },
+            {
+              "asset": "IBIT",
+              "bps": 300
+            }
+          ],
+          "rationale": "Fixture rationale: core equity with semis/software tilt, duration hedge, gold, small BTC, 9% cash.",
+          "evidence": [
+            {
+              "input_id": "PRICE:SPY@2026-11-20",
+              "claim": "SPY closed at the fixture level."
+            },
+            {
+              "input_id": "FRED:CPIAUCSL@2026-10",
+              "claim": "October CPI release."
+            },
+            {
+              "input_id": "FRED:BAMLH0A0HYM2@2026-11-19",
+              "claim": "High-yield spreads are tight."
+            },
+            {
+              "input_id": "NEWS:FED:3f9a1c0e7b21",
+              "claim": "Fed press release."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "validate": {
+        "now": 1795262400
+      }
+    },
+    {
+      "publish": {
+        "candidate": {
+          "as_of": "2026-11-20",
+          "weights": [
+            {
+              "asset": "SPY",
+              "bps": 4000
+            },
+            {
+              "asset": "SMH",
+              "bps": 800
+            },
+            {
+              "asset": "IGV",
+              "bps": 500
+            },
+            {
+              "asset": "XLF",
+              "bps": 700
+            },
+            {
+              "asset": "IEF",
+              "bps": 2000
+            },
+            {
+              "asset": "TLT",
+              "bps": 800
+            },
+            {
+              "asset": "GLD",
+              "bps": 1000
+            },
+            {
+              "asset": "IBIT",
+              "bps": 300
+            }
+          ],
+          "rationale": "Fixture rationale: core equity with semis/software tilt, duration hedge, gold, small BTC, 9% cash.",
+          "evidence": [
+            {
+              "input_id": "PRICE:SPY@2026-11-20",
+              "claim": "SPY closed at the fixture level."
+            },
+            {
+              "input_id": "FRED:CPIAUCSL@2026-10",
+              "claim": "October CPI release."
+            },
+            {
+              "input_id": "FRED:BAMLH0A0HYM2@2026-11-19",
+              "claim": "High-yield spreads are tight."
+            },
+            {
+              "input_id": "NEWS:FED:3f9a1c0e7b21",
+              "claim": "Fed press release."
+            }
+          ]
+        },
+        "snapshot": {
+          "snapshot_id": "2026-11-20-fixture",
+          "inputs": [
+            {
+              "id": "FRED:BAMLH0A0HYM2@2026-11-19",
+              "key": "FRED:BAMLH0A0HYM2",
+              "cls": "daily",
+              "observed_at": 1795183200,
+              "sha256": "809bba3cf68daa948067f4018950f4ebb04cf738f921fec0d8f3cc00d230322a"
+            },
+            {
+              "id": "FRED:CPIAUCSL@2026-10",
+              "key": "FRED:CPIAUCSL",
+              "cls": "monthly",
+              "observed_at": 1794490200,
+              "sha256": "002fc885d4bc5f2d237c34002a243bdfa7669196926f3bf11b8be96326eba76d"
+            },
+            {
+              "id": "FRED:DFF@2026-11-19",
+              "key": "FRED:DFF",
+              "cls": "daily",
+              "observed_at": 1795179600,
+              "sha256": "86e6f7116e3bf4e5eda6f8b47378ddc471878877107ef0ff3dfff7599290b748"
+            },
+            {
+              "id": "FRED:DGS10@2026-11-19",
+              "key": "FRED:DGS10",
+              "cls": "daily",
+              "observed_at": 1795205700,
+              "sha256": "fad2acd1d2f42acf6d824f5f0cdfee28271a03b8b501187a118154b2ef14cbec"
+            },
+            {
+              "id": "FRED:UNRATE@2026-10",
+              "key": "FRED:UNRATE",
+              "cls": "monthly",
+              "observed_at": 1793971800,
+              "sha256": "8bb46b70ffaa15110ce5eb150a45632d7d8a8717f922322e631444f68ff4a610"
+            },
+            {
+              "id": "NEWS:FED:3f9a1c0e7b21",
+              "key": "NEWS:FED",
+              "cls": "news",
+              "observed_at": 1795114800,
+              "sha256": "89a1bc0d86c6162ec86f09af21a61a160dc6da6c98518d59c18f60b46ca193f0"
+            },
+            {
+              "id": "PRICE:GLD@2026-11-20",
+              "key": "PRICE:GLD",
+              "cls": "daily",
+              "observed_at": 1795208400,
+              "sha256": "c608b1b27852469e5e665aaf34a0f5de37199038da28fea2008d13324d4a7b4b"
+            },
+            {
+              "id": "PRICE:IBIT@2026-11-20",
+              "key": "PRICE:IBIT",
+              "cls": "daily",
+              "observed_at": 1795208400,
+              "sha256": "f9d07df4784b4b415eabcab20f961bb91292a141b11520fe42366e223969d395"
+            },
+            {
+              "id": "PRICE:IEF@2026-11-20",
+              "key": "PRICE:IEF",
+              "cls": "daily",
+              "observed_at": 1795208400,
+              "sha256": "ea48581febff0f8d914a2b1e0b2ad36ed333f2a9281e53c60130f523ba39e1a7"
+            },
+            {
+              "id": "PRICE:IGV@2026-11-20",
+              "key": "PRICE:IGV",
+              "cls": "daily",
+              "observed_at": 1795208400,
+              "sha256": "ffcc5d4aab70d2212a02b76b2acdd6467bd056da2a866b1032b94a79b0c1ffe6"
+            },
+            {
+              "id": "PRICE:SMH@2026-11-20",
+              "key": "PRICE:SMH",
+              "cls": "daily",
+              "observed_at": 1795208400,
+              "sha256": "35cced278720387acaffae742fa6917ca2664afe27b7ac8fa21ad1902edf4fc0"
+            },
+            {
+              "id": "PRICE:SPY@2026-11-20",
+              "key": "PRICE:SPY",
+              "cls": "daily",
+              "observed_at": 1795208400,
+              "sha256": "57a8d302a6b25a5dee0aadcdcedbed30e4b44c66a4bf7755e1591cd840206f03"
+            },
+            {
+              "id": "PRICE:TLT@2026-11-20",
+              "key": "PRICE:TLT",
+              "cls": "daily",
+              "observed_at": 1795208400,
+              "sha256": "d0b6e4b4233dbe28c176e486a0d17abd43bb19fb2b3c59420b6e1da455008020"
+            },
+            {
+              "id": "PRICE:XLF@2026-11-20",
+              "key": "PRICE:XLF",
+              "cls": "daily",
+              "observed_at": 1795208400,
+              "sha256": "acfb8df2f530ef5602613cdd81aec49aca7a15d02dba4c3a7c8d96edbac4f25c"
+            }
+          ]
+        },
+        "now": 1795262460
+      }
+    }
+  ]
+}
