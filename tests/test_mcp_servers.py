@@ -97,6 +97,30 @@ def test_list_assets_covers_universe_and_filters_by_group():
     assert err and "unknown group" in msg
 
 
+def test_list_assets_fits_one_reply_with_concrete_feature_ids():
+    """The model should see the whole universe in one call. If the reply passes the
+    controller's truncation limit, the model falls back to one call per group and
+    spends its tool rounds before it reads any data. Checked on the newest
+    committed snapshot, which has every universe asset priced."""
+    from aipm.controller import MAX_TOOL_CHARS
+
+    snaps = sorted((Path(__file__).parents[1] / "snapshots").glob("*/manifest.json"))
+    if not snaps:
+        pytest.skip("no committed snapshots")
+    snap = snaps[-1].parent
+
+    async def go():
+        async with Client(prices.build_server(snap)) as c:
+            return (await c.call_tool("list_assets", {})).content[0].text
+
+    text = anyio.run(go)
+    assert len(text) < MAX_TOOL_CHARS, len(text)
+    payload = json.loads(text)
+    example = payload["feature_ids"].rsplit("e.g. ", 1)[1]
+    ids = {i.id for i in SnapshotManifest.model_validate_json(snaps[-1].read_text()).inputs}
+    assert example in ids, example
+
+
 def test_get_prices_history_is_not_citable_but_latest_is():
     payload, items = _ok("prices", "get_prices", {"ticker": "SPY", "lookback": 10})
     assert len(payload["rows"]) == 10

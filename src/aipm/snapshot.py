@@ -434,7 +434,7 @@ def norm_movers(df: pd.DataFrame, ctx: Ctx, module: str) -> pd.DataFrame:
     df["observed_at"] = [_et(d, 16) for d in df["date"]]
     df["source"] = module
     df["source_url"] = [
-        f"https://finance.yahoo.com/markets/stocks/{'gainers' if d == 'gainers' else 'losers'}/"
+        f"https://finance.yahoo.com/markets/stocks/{'gainers' if str(d).startswith('gainer') else 'losers'}/"
         for d in df["direction"]
     ]
     df["period"] = df["date"]
