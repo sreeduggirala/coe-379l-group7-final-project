@@ -446,8 +446,12 @@ def main(argv: list[str] | None = None) -> int:
     summary = {
         "run_id": res.run_id, "as_of": res.as_of, "final_state": res.final_state,
         "reasons": [r.value for r in res.reasons], "published": res.published,
+        "checker": "lean" if res.use_checker else "off (baseline: publishes anything that parses)",
         "oracle": res.oracle.final_state if res.oracle else None,
-        "weights": {w.asset: w.bps for w in res.candidate.weights} if res.candidate else None,
+        "oracle_reasons": [r.value for r in res.oracle.reasons] if res.oracle else [],
+        # A list, not a dict: a dict would hide the duplicates DuplicateAsset is about.
+        "weights": [f"{w.asset} {w.bps}" for w in res.candidate.weights] if res.candidate else None,
+        "total_bps": sum(w.bps for w in res.candidate.weights) if res.candidate else None,
         "tool_calls": len(res.tool_calls), "total_ms": round(res.latency.total_ms),
         "errors": res.errors,
     }
