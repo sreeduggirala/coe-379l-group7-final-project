@@ -25,8 +25,18 @@ FEDERAL_REGISTER_BASE = "https://www.federalregister.gov/api/v1/documents.json"
 _FIELDS = ["title", "html_url", "publication_date", "abstract", "agencies", "document_number"]
 
 
-def fetch_documents(agencies: list[str], terms: list[str], per_page: int = 20) -> pd.DataFrame:
-    params = [("conditions[term]", " OR ".join(terms)), ("per_page", per_page)]
+def fetch_documents(
+    agencies: list[str], terms: list[str], per_page: int = 20, published_lte: str | None = None
+) -> pd.DataFrame:
+    """`published_lte` ('YYYY-MM-DD') caps the publication date, newest first,
+    so a historical as-of snapshot sees what was published by then."""
+    # federalregister.gov full-text search uses `|` for OR and double quotes
+    # for phrases; a literal "OR" is treated as a search word and matched
+    # almost nothing (21 documents in total, mostly years old).
+    query = " | ".join(f'"{t}"' if " " in t else t for t in terms)
+    params = [("conditions[term]", query), ("per_page", per_page)]
+    if published_lte:
+        params += [("conditions[publication_date][lte]", published_lte), ("order", "newest")]
     params += [("conditions[agencies][]", agency) for agency in agencies]
     params += [("fields[]", field) for field in _FIELDS]
 
@@ -59,10 +69,10 @@ def fetch_documents(agencies: list[str], terms: list[str], per_page: int = 20) -
     return pd.DataFrame(rows)
 
 
-def fetch_all_configured() -> pd.DataFrame:
+def fetch_all_configured(published_lte: str | None = None, per_page: int = 20) -> pd.DataFrame:
     cfg = load_sources()["federal_register"]
     try:
-        return fetch_documents(cfg["agencies"], cfg["terms"])
+        return fetch_documents(cfg["agencies"], cfg["terms"], per_page=per_page, published_lte=published_lte)
     except requests.HTTPError as e:
         print(f"[federal_register] WARNING: fetch failed: {e}")
         return pd.DataFrame()
