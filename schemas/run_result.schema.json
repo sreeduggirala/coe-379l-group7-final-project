@@ -1,0 +1,465 @@
+{
+  "$defs": {
+    "Candidate": {
+      "additionalProperties": false,
+      "description": "A proposed allocation. Carries no workflow state: the model cannot approve itself.",
+      "properties": {
+        "as_of": {
+          "description": "Snapshot date, YYYY-MM-DD.",
+          "title": "As Of",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "rationale": {
+          "description": "Market landscape and why these weights.",
+          "title": "Rationale",
+          "type": "string"
+        },
+        "weights": {
+          "items": {
+            "$ref": "#/$defs/Weight"
+          },
+          "title": "Weights",
+          "type": "array"
+        }
+      },
+      "required": [
+        "as_of",
+        "weights",
+        "rationale",
+        "evidence"
+      ],
+      "title": "Candidate",
+      "type": "object"
+    },
+    "CheckerResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "final_state": {
+          "enum": [
+            "collecting",
+            "analyzing",
+            "validating",
+            "approved",
+            "published",
+            "rejected"
+          ],
+          "title": "Final State",
+          "type": "string"
+        },
+        "reasons": {
+          "items": {
+            "$ref": "#/$defs/Reason"
+          },
+          "title": "Reasons",
+          "type": "array"
+        },
+        "trace": {
+          "items": {
+            "$ref": "#/$defs/TraceStep"
+          },
+          "title": "Trace",
+          "type": "array"
+        }
+      },
+      "required": [
+        "final_state",
+        "reasons",
+        "trace"
+      ],
+      "title": "CheckerResponse",
+      "type": "object"
+    },
+    "Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "claim": {
+          "description": "What this input shows, in one sentence, using its actual values.",
+          "title": "Claim",
+          "type": "string"
+        },
+        "input_id": {
+          "description": "The input_id of a snapshot item returned by a tool.",
+          "title": "Input Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "input_id",
+        "claim"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "Reason": {
+      "description": "Why a run ended in REJECTED. One enum shared by Lean and Python.",
+      "enum": [
+        "MissingInput",
+        "StaleInput",
+        "FutureTimestamp",
+        "UnknownAsset",
+        "DuplicateAsset",
+        "NegativeWeight",
+        "WeightOver100",
+        "TotalOver100",
+        "UnpricedAsset",
+        "UnknownEvidence",
+        "StaleEvidence",
+        "MalformedCandidate",
+        "CandidateChanged",
+        "SnapshotChanged",
+        "ExpiredAtPublish",
+        "InvalidTransition"
+      ],
+      "title": "Reason",
+      "type": "string"
+    },
+    "StageLatency": {
+      "additionalProperties": false,
+      "properties": {
+        "check_ms": {
+          "default": 0.0,
+          "title": "Check Ms",
+          "type": "number"
+        },
+        "collect_ms": {
+          "default": 0.0,
+          "title": "Collect Ms",
+          "type": "number"
+        },
+        "model_ms": {
+          "default": 0.0,
+          "title": "Model Ms",
+          "type": "number"
+        },
+        "tools_ms": {
+          "default": 0.0,
+          "title": "Tools Ms",
+          "type": "number"
+        },
+        "total_ms": {
+          "default": 0.0,
+          "title": "Total Ms",
+          "type": "number"
+        }
+      },
+      "title": "StageLatency",
+      "type": "object"
+    },
+    "ToolCallRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "args": {
+          "additionalProperties": true,
+          "title": "Args",
+          "type": "object"
+        },
+        "chars": {
+          "default": 0,
+          "description": "Length of the tool result text sent to the model.",
+          "title": "Chars",
+          "type": "integer"
+        },
+        "input_ids": {
+          "description": "input_ids present in the tool result.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Input Ids",
+          "type": "array"
+        },
+        "is_error": {
+          "default": false,
+          "title": "Is Error",
+          "type": "boolean"
+        },
+        "server": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "MCP server (prices/news/macro); None if the name was unknown.",
+          "title": "Server"
+        },
+        "tool": {
+          "title": "Tool",
+          "type": "string"
+        }
+      },
+      "required": [
+        "server",
+        "tool"
+      ],
+      "title": "ToolCallRecord",
+      "type": "object"
+    },
+    "TraceStep": {
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "enum": [
+            "collected",
+            "analyzed",
+            "validate",
+            "publish",
+            "fail"
+          ],
+          "title": "Event",
+          "type": "string"
+        },
+        "reasons": {
+          "items": {
+            "$ref": "#/$defs/Reason"
+          },
+          "title": "Reasons",
+          "type": "array"
+        },
+        "state": {
+          "enum": [
+            "collecting",
+            "analyzing",
+            "validating",
+            "approved",
+            "published",
+            "rejected"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "state"
+      ],
+      "title": "TraceStep",
+      "type": "object"
+    },
+    "Weight": {
+      "additionalProperties": false,
+      "properties": {
+        "asset": {
+          "description": "Ticker from the universe. Never CASH; cash is the remainder.",
+          "title": "Asset",
+          "type": "string"
+        },
+        "bps": {
+          "description": "Integer basis points; 10000 = 100% of the portfolio.",
+          "title": "Bps",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "asset",
+        "bps"
+      ],
+      "title": "Weight",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Everything about one controller run, for reports and evaluation.\n\n`published` is true only when Lean returned `published` (use_checker) or,\nin the no-checker baseline, when the model output parsed. `oracle` is the\nindependent Python verdict on the same events, recorded in both modes so\nthe evaluation can count invalid publications.",
+  "properties": {
+    "as_of": {
+      "title": "As Of",
+      "type": "string"
+    },
+    "candidate": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Candidate"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "checker": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CheckerResponse"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "checker_error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Checker Error"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "errors": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Errors",
+      "type": "array"
+    },
+    "final_state": {
+      "enum": [
+        "collecting",
+        "analyzing",
+        "validating",
+        "approved",
+        "published",
+        "rejected"
+      ],
+      "title": "Final State",
+      "type": "string"
+    },
+    "latency": {
+      "$ref": "#/$defs/StageLatency"
+    },
+    "llm_calls": {
+      "title": "Llm Calls",
+      "type": "integer"
+    },
+    "model": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Model"
+    },
+    "now": {
+      "description": "Judgment time (Unix s) used for validate; publish uses now + publish_delay_s.",
+      "title": "Now",
+      "type": "integer"
+    },
+    "oracle": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CheckerResponse"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "publish_delay_s": {
+      "title": "Publish Delay S",
+      "type": "integer"
+    },
+    "published": {
+      "title": "Published",
+      "type": "boolean"
+    },
+    "raw_output": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Last model reply when it failed to parse.",
+      "title": "Raw Output"
+    },
+    "reasons": {
+      "items": {
+        "$ref": "#/$defs/Reason"
+      },
+      "title": "Reasons",
+      "type": "array"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "servers": {
+      "description": "MCP servers actually started.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Servers",
+      "type": "array"
+    },
+    "snapshot_dir": {
+      "title": "Snapshot Dir",
+      "type": "string"
+    },
+    "snapshot_id": {
+      "title": "Snapshot Id",
+      "type": "string"
+    },
+    "sources": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Sources",
+      "type": "array"
+    },
+    "tool_calls": {
+      "items": {
+        "$ref": "#/$defs/ToolCallRecord"
+      },
+      "title": "Tool Calls",
+      "type": "array"
+    },
+    "usage": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "title": "Usage",
+      "type": "object"
+    },
+    "use_checker": {
+      "title": "Use Checker",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "run_id",
+    "created_at",
+    "as_of",
+    "snapshot_id",
+    "snapshot_dir",
+    "sources",
+    "servers",
+    "use_checker",
+    "model",
+    "now",
+    "publish_delay_s",
+    "candidate",
+    "raw_output",
+    "checker",
+    "checker_error",
+    "oracle",
+    "final_state",
+    "reasons",
+    "published",
+    "tool_calls",
+    "llm_calls",
+    "usage",
+    "latency",
+    "errors"
+  ],
+  "title": "RunResult",
+  "type": "object"
+}

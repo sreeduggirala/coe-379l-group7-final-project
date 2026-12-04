@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{ run.as_of }} – {{ status.label }} – AI Portfolio Manager</title>
+{% include "_style.html" %}
+</head>
+<body>
+<p class="meta"><a href="../index.html">All reports</a></p>
+
+{% if synthetic %}
+<div class="synthetic" role="note">Synthetic test data – the numbers in this report are made up and are not market data.</div>
+{% endif %}
+
+<header>
+  <h1>Daily allocation report – {{ run.as_of }}</h1>
+  <p><span class="badge {{ status.kind }}">{{ status.label }}</span> <span class="muted">{{ status.detail }}</span></p>
+  <p class="meta">
+    Model <span class="mono">{{ run.model or "unknown" }}</span> ·
+    sources {{ run.sources | join(", ") }} ·
+    checker {{ "on (Lean)" if run.use_checker else "off (baseline)" }} ·
+    judged at {{ judged_at }} ·
+    snapshot <span class="mono">{{ run.snapshot_id }}</span> ·
+    run <span class="mono">{{ run.run_id }}</span>
+  </p>
+</header>
+
+{% if not run.published %}
+<section class="panel bad" aria-labelledby="rej">
+  <h2 id="rej">Rejected – nothing was published</h2>
+  {% if reasons %}
+  <ul>
+    {% for r in reasons %}<li><code>{{ r.code }}</code> – {{ r.text }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% if run.checker_error %}<p>Checker error: <code>{{ run.checker_error }}</code></p>{% endif %}
+</section>
+
+{% if run.candidate %}
+<details>
+  <summary>Rejected candidate (not published)</summary>
+  <p class="muted">The model proposed the allocation below. It was <strong>not</strong> published.</p>
+  <h3>Model rationale</h3>
+  <p class="rationale">{{ run.candidate.rationale }}</p>
+  <table>
+    <thead><tr><th>Asset</th><th>Asset class</th><th class="num">bps</th><th class="num">%</th></tr></thead>
+    <tbody>
+    {% for g in groups %}{% for h in g.holdings %}
+      <tr><td class="mono">{{ h.asset }}</td><td>{{ g.name }}</td><td class="num">{{ h.bps | bps }}</td><td class="num">{{ h.pct | pct }}</td></tr>
+    {% endfor %}{% endfor %}
+    </tbody>
+  </table>
+  {% if evidence %}
+  <h3>Citations</h3>
+  <ul>{% for e in evidence %}<li><code>{{ e.input_id }}</code>{% if not e.found %} (not in snapshot){% endif %} – {{ e.claim }}</li>{% endfor %}</ul>
+  {% endif %}
+</details>
+{% elif run.raw_output %}
+<details>
+  <summary>Raw model output (not published)</summary>
+  <pre>{{ raw_output }}{% if raw_truncated %}
+… [truncated]{% endif %}</pre>
+</details>
+{% endif %}
+
+{% else %}
+
+{% if status.kind == "warn" %}
+<section class="panel warn" aria-labelledby="oracle">
+  <h2 id="oracle">Invalid publication (baseline without checker)</h2>
+  <p>The independent Python oracle rejects this allocation:
+  {% for r in oracle_reasons %}<code>{{ r }}</code>{{ ", " if not loop.last }}{% endfor %}.
+  With the Lean checker enabled, it would not have been published.</p>
+</section>
+{% endif %}
+
+<section aria-labelledby="landscape">
+  <h2 id="landscape">Market landscape</h2>
+  <p class="rationale">{{ run.candidate.rationale }}</p>
+  <p class="meta">Written by the model. Numbers it cites are checked against the snapshot only for existence and freshness, not value.</p>
+</section>
+
+<section aria-labelledby="alloc">
+  <h2 id="alloc">Allocation</h2>
+  <table>
+    <thead><tr><th>Asset</th><th>Name</th><th class="num">bps</th><th class="num">%</th></tr></thead>
+    <tbody>
+    {% for g in groups %}
+      <tr class="group"><td colspan="2">{{ g.name }}</td><td class="num">{{ g.bps | bps }}</td><td class="num">{{ (g.bps / 100) | pct }}</td></tr>
+      {% for h in g.holdings %}
+      <tr><td class="mono">{{ h.asset }}</td><td>{{ h.name }}</td><td class="num">{{ h.bps | bps }}</td><td class="num">{{ h.pct | pct }}</td></tr>
+      {% endfor %}
+    {% endfor %}
+      <tr class="group"><td colspan="2">Cash (remainder)</td><td class="num">{{ cash_bps | bps }}</td><td class="num">{{ (cash_bps / 100) | pct }}</td></tr>
+      <tr class="total"><td colspan="2">Total</td><td class="num">{{ (invested_bps + cash_bps) | bps }}</td><td class="num">{{ ((invested_bps + cash_bps) / 100) | pct }}</td></tr>
+    </tbody>
+  </table>
+
+  {% if chart %}
+  <figure>
+    <svg role="img" aria-labelledby="chart-title chart-desc" width="100%" viewBox="0 0 {{ chart.width }} {{ chart.height }}" preserveAspectRatio="xMinYMin meet">
+      <title id="chart-title">Portfolio weights</title>
+      <desc id="chart-desc">Horizontal bars, one per holding plus cash, as a percentage of the portfolio. {% for r in chart.rows %}{{ r.label }} {{ r.pct | pct }}{{ "; " if not loop.last }}{% endfor %}.</desc>
+      {% for r in chart.rows %}
+      <g>
+        <title>{{ r.label }}: {{ r.pct | pct }}</title>
+        <text x="0" y="{{ r.y + chart.row_h - 5 }}">{{ r.label }}</text>
+        <rect class="track" x="{{ chart.label_w }}" y="{{ r.y }}" width="{{ chart.bar_w }}" height="{{ chart.row_h }}" rx="2"></rect>
+        <rect class="bar{{ ' cash' if r.cash }}" x="{{ chart.label_w }}" y="{{ r.y }}" width="{{ '%.1f' | format(r.w) }}" height="{{ chart.row_h }}" rx="2"></rect>
+        <text x="{{ chart.label_w + chart.bar_w + 6 }}" y="{{ r.y + chart.row_h - 5 }}">{{ r.pct | pct }}</text>
+      </g>
+      {% endfor %}
+    </svg>
+  </figure>
+  {% endif %}
+</section>
+
+<section aria-labelledby="evidence">
+  <h2 id="evidence">Evidence</h2>
+  {% if evidence %}
+  <table>
+    <thead><tr><th>Input</th><th>Claim</th><th>Source</th><th>Observed</th><th class="num">Age</th></tr></thead>
+    <tbody>
+    {% for e in evidence %}
+      <tr>
+        <td class="mono">{% if e.source_url %}<a href="{{ e.source_url }}" rel="noopener noreferrer">{{ e.input_id }}</a>{% else %}{{ e.input_id }}{% endif %}{% if not e.found %} <span class="muted">(not in snapshot)</span>{% endif %}</td>
+        <td>{{ e.claim }}</td>
+        <td>{{ e.source or "–" }}</td>
+        <td class="num">{{ e.observed_at }}</td>
+        <td class="num">{{ e.age }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="meta">Age is measured from the source's own timestamp to the judgment time ({{ judged_at }}).</p>
+  {% else %}
+  <p class="muted">The model cited no evidence.</p>
+  {% endif %}
+</section>
+
+{% endif %}
+
+<section aria-labelledby="trace">
+  <h2 id="trace">Workflow trace</h2>
+  {% if trace %}
+  <p class="meta">{{ trace_label }}{% if not run.use_checker %}; the baseline publishes without enforcing this{% endif %}.</p>
+  <table>
+    <thead><tr><th>Event</th><th>State</th><th>Reasons</th></tr></thead>
+    <tbody>
+    {% for t in trace %}
+      <tr><td class="mono">{{ t.event }}</td><td class="mono">{{ t.state }}</td><td>{% for r in t.reasons %}<code>{{ r.value }}</code>{{ ", " if not loop.last }}{% else %}–{% endfor %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No trace recorded.</p>
+  {% endif %}
+</section>
+
+{% if coverage_notes or snapshot_missing %}
+<section aria-labelledby="coverage">
+  <h2 id="coverage">Data coverage</h2>
+  {% if snapshot_missing %}<p class="muted">The snapshot manifest was not found at <code>{{ run.snapshot_dir }}</code>; evidence details are unavailable.</p>{% endif %}
+  <ul>{% for n in coverage_notes %}<li>{{ n }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+<footer>
+  <dl>
+    <dt>Latency</dt><dd>total {{ run.latency.total_ms | ms }} · collect {{ run.latency.collect_ms | ms }} · model {{ run.latency.model_ms | ms }} · tools {{ run.latency.tools_ms | ms }} · check {{ run.latency.check_ms | ms }}</dd>
+    <dt>Model calls</dt><dd>{{ run.llm_calls }}{% if run.usage %} · tokens {% for k, v in run.usage | dictsort %}{{ k | replace("_", " ") }} {{ "{:,}".format(v) }}{{ " · " if not loop.last }}{% endfor %}{% endif %}</dd>
+    <dt>Tool calls</dt><dd>{{ run.tool_calls | length }}{% if tool_summary %} ({% for t in tool_summary %}{{ t.server }}.{{ t.tool }} ×{{ t.n }}{{ ", " if not loop.last }}{% endfor %}){% endif %}</dd>
+    {% if run.errors %}<dt>Run notes</dt><dd>{% for e in run.errors %}{{ e }}{{ "; " if not loop.last }}{% endfor %}</dd>{% endif %}
+    <dt>Generated</dt><dd>{{ created_at }}</dd>
+  </dl>
+</footer>
+</body>
+</html>

@@ -14,3 +14,9 @@ wheels/
 secrets/
 
 logs/
+
+# Controller run records (regenerate with python -m aipm.controller)
+runs/
+
+# Claude Code agent worktrees
+.claude/worktrees/
