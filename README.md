@@ -43,7 +43,7 @@ uv run modal app stop aipm-vllm-qwen3   # stop billing immediately
 
 The first request after a cold start waits while weights load (minutes the first time, then 1–3 minutes from the cached Volume). Run `uv run modal run deploy/vllm_qwen.py` to warm it up before a demo.
 
-**Local alternative: Ollama.** `ollama pull qwen3:8b`, then set `LLM_BASE_URL=http://localhost:11434/v1`, `LLM_MODEL=qwen3:8b`, `LLM_API_KEY=ollama`. If a provider rejects the extra `chat_template_kwargs` field used to turn off Qwen3's thinking phase, set `LLM_THINKING_CONTROL=none`.
+**Local alternative: Ollama.** `ollama pull qwen3:8b`, then set `LLM_BASE_URL=http://localhost:11434/v1`, `LLM_MODEL=qwen3:8b`, `LLM_API_KEY=ollama`, `LLM_THINKING_CONTROL=reasoning_effort` (Ollama ignores the default `chat_template_kwargs` switch, so without this every call thinks first and runs several times slower). Start the server with `OLLAMA_CONTEXT_LENGTH=16384 ollama serve`: Ollama's default context is much smaller and silently truncates long prompts. If a provider rejects unknown request fields, set `LLM_THINKING_CONTROL=none`.
 
 **Any other OpenAI-compatible endpoint** works the same way, for example the Hugging Face router (`https://router.huggingface.co/v1`), Together or OpenRouter. Hosted providers are not self-hosted, so note that in the report if you use one.
 
