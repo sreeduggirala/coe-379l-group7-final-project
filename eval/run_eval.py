@@ -1,8 +1,12 @@
 """Evaluation harness.
 
     uv run python eval/run_eval.py cases      # E1 (injected failures) + E2 (valid cases)
-    uv run python eval/run_eval.py runs       # E1/E3 over model runs   (after PR 10)
-    uv run python eval/run_eval.py ablation   # E4 evidence ablation    (after PR 10)
+    uv run python eval/run_eval.py collect    # run the controller over snapshots x arms (model calls)
+    uv run python eval/run_eval.py runs       # E1 + E3 over the collected model runs
+    uv run python eval/run_eval.py ablation   # E4 automatic metrics + blinded labeling sheet
+    uv run python eval/run_eval.py labels     # E4 manual scores + inter-rater agreement
+
+`collect`, `runs`, `ablation` and `labels` live in eval/model_runs.py.
 
 `cases` runs every case in eval/failure_cases/ and eval/valid_cases/ two ways:
 
@@ -36,6 +40,9 @@ from pydantic import ValidationError
 from aipm import oracle
 from aipm.checker import CheckerError, run_checker
 from aipm.models import Candidate, CheckerRequest, Publish
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import model_runs  # noqa: E402  (eval/model_runs.py; eval/ is not a package)
 
 ROOT = Path(__file__).resolve().parents[1]
 EVAL = ROOT / "eval"
@@ -280,28 +287,69 @@ def cmd_cases(_args) -> int:
     return 0
 
 
-def cmd_runs(_args) -> int:
-    raise NotImplementedError(
-        "E1/E3 over real model runs: fill in after PR 10 lands. Load controller RunResults from runs/, "
-        "report invalid-publication rate with vs without the checker on the 20 snapshots (judged by "
-        "aipm.oracle), rejection reasons, and per-stage latency p50/p95 (collect, model, Lean)."
-    )
+def cmd_collect(args) -> int:
+    snaps = [Path(s) for s in args.snapshots] if args.snapshots else model_runs.discover_snapshots(Path(args.snapshots_root))
+    if not snaps:
+        print(f"no snapshots found under {args.snapshots_root}/<date>/manifest.json; build them with "
+              "`uv run python -m aipm.snapshot --as-of <date>`", file=sys.stderr)
+        return 2
+    arms = args.arms.split(",")
+    counts = model_runs.collect(snaps, arms=arms, reps=args.reps, runs_dir=Path(args.runs_dir),
+                                max_tool_rounds=args.max_tool_rounds)
+    print(f"{len(snaps)} snapshot(s) x {len(arms)} arm(s) x {args.reps} rep(s): {counts}")
+    return 1 if counts.get("failed") else 0
 
 
-def cmd_ablation(_args) -> int:
-    raise NotImplementedError(
-        "E4 evidence ablation: fill in after PR 10 lands. Compare sources=prices vs prices+macro vs all "
-        "on ~8 snapshots: citation validity, cited-number fidelity, distinct sources cited, plus the "
-        "manual labels in eval/labels/."
-    )
+def cmd_runs(args) -> int:
+    out = model_runs.cmd_runs(Path(args.runs_dir), RESULTS)
+    print(f"{len(out['rows'])} runs -> eval/results/ (runs.csv, runs_summary.md, runs_invalid_publication.svg, "
+          "runs_latency.svg)")
+    return 0
+
+
+def cmd_ablation(args) -> int:
+    out = model_runs.cmd_ablation(Path(args.runs_dir), RESULTS, model_runs.LABELS, seed=args.seed,
+                                  force_sheet=args.force_sheet)
+    print(f"{len(out['rows'])} runs -> eval/results/ (ablation.csv, ablation_summary.md, ablation.svg)")
+    print("labeling sheet: " + ("written to eval/labels/ (labeling_sheet.csv + labeling_key.csv)" if out["sheet_written"]
+                                else "kept existing eval/labels/labeling_sheet.csv (use --force-sheet to rewrite)"))
+    return 0
+
+
+def cmd_labels(args) -> int:
+    print(model_runs.cmd_labels([Path(s) for s in args.sheets] or None))
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("cases", help="E1 + E2 on injected failure cases and valid cases").set_defaults(fn=cmd_cases)
-    sub.add_parser("runs", help="E1/E3 over model runs (after PR 10)").set_defaults(fn=cmd_runs)
-    sub.add_parser("ablation", help="E4 evidence ablation (after PR 10)").set_defaults(fn=cmd_ablation)
+
+    c = sub.add_parser("collect", help="run the controller over snapshots x arms (calls the model)")
+    c.add_argument("--snapshots", nargs="*", help="snapshot dirs (default: every snapshots/<date>/)")
+    c.add_argument("--snapshots-root", default=str(model_runs.SNAPSHOTS_DIR))
+    c.add_argument("--arms", default=",".join(model_runs.DEFAULT_ARMS),
+                   help=f"comma-separated subset of {','.join(model_runs.ARMS)}")
+    c.add_argument("--reps", type=int, default=1, help="runs per (snapshot, arm); existing runs count")
+    c.add_argument("--runs-dir", default=str(model_runs.RUNS_DIR))
+    c.add_argument("--max-tool-rounds", type=int, default=8)
+    c.set_defaults(fn=cmd_collect)
+
+    r = sub.add_parser("runs", help="E1 + E3 over the collected model runs")
+    r.add_argument("--runs-dir", default=str(model_runs.RUNS_DIR))
+    r.set_defaults(fn=cmd_runs)
+
+    a = sub.add_parser("ablation", help="E4 automatic evidence metrics + blinded labeling sheet")
+    a.add_argument("--runs-dir", default=str(model_runs.RUNS_DIR))
+    a.add_argument("--seed", type=int, default=0, help="shuffle/blinding seed for the labeling sheet")
+    a.add_argument("--force-sheet", action="store_true", help="overwrite an existing labeling sheet")
+    a.set_defaults(fn=cmd_ablation)
+
+    lb = sub.add_parser("labels", help="E4 manual scores per arm + inter-rater agreement")
+    lb.add_argument("sheets", nargs="*", help="filled rater sheets (default: eval/labels/rater_*.csv)")
+    lb.set_defaults(fn=cmd_labels)
+
     args = p.parse_args(argv)
     return args.fn(args)
 

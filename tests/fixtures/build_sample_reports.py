@@ -14,11 +14,11 @@ import sys
 import tempfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parents[1]))  # tests/ (for test_controller helpers)
+sys.path.insert(0, str(Path(__file__).parents[1]))  # tests/ (for the fakes helpers)
 
 from aipm import controller, report  # noqa: E402
 from aipm.config import REPO_ROOT  # noqa: E402
-from test_controller import SNAP, ScriptedLLM, _latest  # noqa: E402
+from fakes import SNAP, ScriptedLLM, _latest  # noqa: E402
 
 OUT = REPO_ROOT / "reports" / "samples"
 

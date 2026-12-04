@@ -8,7 +8,7 @@ import pytest
 
 from aipm import controller, report
 from aipm.models import RunResult
-from test_controller import SNAP, ScriptedLLM, _latest, candidate_json, needs_lean
+from fakes import SNAP, ScriptedLLM, _latest, candidate_json, needs_lean
 
 pytestmark = needs_lean
 
