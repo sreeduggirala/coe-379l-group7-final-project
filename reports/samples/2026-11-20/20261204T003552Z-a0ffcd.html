@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>2026-11-20 – Rejected – AI Portfolio Manager</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1b1f24; --muted: #5b636e; --line: #d9dde3; --panel: #f6f7f9;
+    --bar: #3d6fb6; --cash: #9aa3ad; --ok: #1f7a3d; --bad: #b3261e; --warn: #9a6700; --neutral: #5b636e;
+    --ok-bg: #e6f4ea; --bad-bg: #fce8e6; --warn-bg: #fff4d6; --neutral-bg: #eef0f3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171b; --fg: #e6e9ed; --muted: #9aa3ad; --line: #2c3238; --panel: #1b1f24;
+      --bar: #6f9ce0; --cash: #6b737d; --ok: #6cc08a; --bad: #f28b82; --warn: #e3b341; --neutral: #9aa3ad;
+      --ok-bg: #16301f; --bad-bg: #3a1a18; --warn-bg: #33290f; --neutral-bg: #23282e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0 auto; max-width: 62rem; padding: 2rem 1.25rem 4rem;
+    background: var(--bg); color: var(--fg);
+    font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 .25rem; letter-spacing: -0.01em; }
+  h2 { font-size: 1.15rem; margin: 2.25rem 0 .75rem; padding-bottom: .35rem; border-bottom: 1px solid var(--line); }
+  p { margin: .5rem 0; max-width: 70ch; }
+  a { color: var(--bar); }
+  .muted { color: var(--muted); }
+  .meta { color: var(--muted); font-size: .9rem; }
+  .num, td.num, th.num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .85em; }
+  table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+  th, td { padding: .4rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; }
+  th { font-weight: 600; color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
+  tr.group td { background: var(--panel); font-weight: 600; }
+  tr.total td { font-weight: 600; border-top: 2px solid var(--line); }
+  .badge { display: inline-block; padding: .15rem .6rem; border-radius: 999px; font-size: .85rem; font-weight: 600; }
+  .badge.ok { color: var(--ok); background: var(--ok-bg); }
+  .badge.bad { color: var(--bad); background: var(--bad-bg); }
+  .badge.warn { color: var(--warn); background: var(--warn-bg); }
+  .badge.neutral { color: var(--neutral); background: var(--neutral-bg); }
+  .panel { border-radius: .5rem; padding: 1rem 1.25rem; margin: 1rem 0; border: 1px solid var(--line); background: var(--panel); }
+  .panel.bad { border-color: var(--bad); background: var(--bad-bg); }
+  .panel.warn { border-color: var(--warn); background: var(--warn-bg); }
+  .panel h2 { margin-top: 0; border: 0; }
+  .panel ul { margin: .25rem 0 0; padding-left: 1.2rem; }
+  .synthetic { border: 2px dashed var(--warn); color: var(--warn); background: var(--warn-bg);
+               padding: .6rem 1rem; border-radius: .5rem; font-weight: 600; margin-bottom: 1rem; }
+  .rationale { white-space: pre-wrap; max-width: 70ch; }
+  details { margin: 1rem 0; }
+  summary { cursor: pointer; font-weight: 600; }
+  pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); padding: .75rem; border-radius: .4rem; }
+  svg text { fill: var(--fg); font-size: 12px; font-variant-numeric: tabular-nums; }
+  svg .bar { fill: var(--bar); }
+  svg .bar.cash { fill: var(--cash); }
+  svg .track { fill: var(--panel); }
+  footer { margin-top: 3rem; font-size: .85rem; color: var(--muted); }
+  footer dl { display: grid; grid-template-columns: max-content 1fr; gap: .2rem 1rem; }
+  footer dt { color: var(--muted); }
+  footer dd { margin: 0; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<p class="meta"><a href="../index.html">All reports</a></p>
+
+<div class="synthetic" role="note">Synthetic test data – the numbers in this report are made up and are not market data.</div>
+
+<header>
+  <h1>Daily allocation report – 2026-11-20</h1>
+  <p><span class="badge bad">Rejected</span> <span class="muted">Nothing was published for this day.</span></p>
+  <p class="meta">
+    Model <span class="mono">scripted-fake</span> ·
+    sources prices, news, macro ·
+    checker on (Lean) ·
+    judged at 2026-11-21 04:59 UTC ·
+    snapshot <span class="mono">2026-11-20-asof</span> ·
+    run <span class="mono">20261204T003552Z-a0ffcd</span>
+  </p>
+</header>
+
+<section class="panel bad" aria-labelledby="rej">
+  <h2 id="rej">Rejected – nothing was published</h2>
+  <ul>
+<li><code>TotalOver100</code> – Weights sum to more than 100%.</li>  </ul>
+</section>
+
+<details>
+  <summary>Rejected candidate (not published)</summary>
+  <p class="muted">The model proposed the allocation below. It was <strong>not</strong> published.</p>
+  <h3>Model rationale</h3>
+  <p class="rationale">SYNTHETIC SAMPLE. An over-allocated candidate (110% invested) that the Lean checker rejects.</p>
+  <table>
+    <thead><tr><th>Asset</th><th>Asset class</th><th class="num">bps</th><th class="num">%</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">SPY</td><td>US broad equity</td><td class="num">6,000</td><td class="num">60.00%</td></tr>
+      <tr><td class="mono">TLT</td><td>Fixed income</td><td class="num">3,000</td><td class="num">30.00%</td></tr>
+      <tr><td class="mono">GLD</td><td>Commodities</td><td class="num">2,000</td><td class="num">20.00%</td></tr>
+    </tbody>
+  </table>
+  <h3>Citations</h3>
+  <ul><li><code>PRICE:SPY@2026-11-20</code> – SPY&#39;s latest close in the snapshot (synthetic).</li><li><code>FRED:CPIAUCSL@2026-10</code> – Latest CPI release in the snapshot (synthetic).</li><li><code>NEWS:FED:4d9f086223d6</code> – Most recent Fed communication in the snapshot (synthetic).</li></ul>
+</details>
+
+
+<section aria-labelledby="trace">
+  <h2 id="trace">Workflow trace</h2>
+  <p class="meta">Lean checker.</p>
+  <table>
+    <thead><tr><th>Event</th><th>State</th><th>Reasons</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">collected</td><td class="mono">analyzing</td><td>–</td></tr>
+      <tr><td class="mono">analyzed</td><td class="mono">validating</td><td>–</td></tr>
+      <tr><td class="mono">validate</td><td class="mono">rejected</td><td><code>TotalOver100</code></td></tr>
+      <tr><td class="mono">publish</td><td class="mono">rejected</td><td><code>InvalidTransition</code></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section aria-labelledby="coverage">
+  <h2 id="coverage">Data coverage</h2>
+  <ul><li>SYNTHETIC TEST DATA: values are made up, not market data</li><li>as-of mode: 7 news item(s) on or before the cutoff (5 Fed); RSS feeds only return recent items, so news coverage is thinner than live</li><li>macro releases without source timestamps use upper-bound publication-lag rules (release_basis column in macro.csv)</li></ul>
+</section>
+
+<footer>
+  <dl>
+    <dt>Latency</dt><dd>total 1,637 ms · collect 1,356 ms · model 0 ms · tools 0 ms · check 26 ms</dd>
+    <dt>Model calls</dt><dd>2 · tokens completion tokens 10 · prompt tokens 20 · total tokens 30</dd>
+    <dt>Tool calls</dt><dd>0</dd>
+    <dt>Generated</dt><dd>2026-12-04 00:35 UTC</dd>
+  </dl>
+</footer>
+</body>
+</html>

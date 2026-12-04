@@ -1,0 +1,117 @@
+# Daily allocation report – {{ run.as_of }}
+
+{% if synthetic %}
+> **Synthetic test data** – the numbers in this report are made up and are not market data.
+
+{% endif %}
+**{{ status.label }}** – {{ status.detail }}
+
+Model `{{ run.model or "unknown" }}` · sources {{ run.sources | join(", ") }} · checker {{ "on (Lean)" if run.use_checker else "off (baseline)" }} · judged at {{ judged_at }} · snapshot `{{ run.snapshot_id }}` · run `{{ run.run_id }}`
+
+{% if not run.published %}
+## Rejected – nothing was published
+
+{% for r in reasons %}
+- `{{ r.code }}` – {{ r.text }}
+{% endfor %}
+{% if run.checker_error %}
+- Checker error: `{{ run.checker_error | md }}`
+{% endif %}
+
+{% if run.candidate %}
+<details>
+<summary>Rejected candidate (not published)</summary>
+
+The model proposed the allocation below. It was **not** published.
+
+{{ run.candidate.rationale | mdblock }}
+
+| Asset | Asset class | bps | % |
+|---|---|--:|--:|
+{% for g in groups %}{% for h in g.holdings %}
+| `{{ h.asset | md }}` | {{ g.name }} | {{ h.bps | bps }} | {{ h.pct | pct }} |
+{% endfor %}{% endfor %}
+
+</details>
+{% elif run.raw_output %}
+<details>
+<summary>Raw model output (not published)</summary>
+
+```text
+{{ raw_output | replace("```", "'''") }}{% if raw_truncated %}
+… [truncated]{% endif %}
+
+```
+
+</details>
+{% endif %}
+{% else %}
+{% if status.kind == "warn" %}
+> **Invalid publication (baseline without checker).** The Python oracle rejects this allocation: {% for r in oracle_reasons %}`{{ r }}`{{ ", " if not loop.last }}{% endfor %}. With the Lean checker enabled, it would not have been published.
+
+{% endif %}
+## Market landscape
+
+{{ run.candidate.rationale | mdblock }}
+
+## Allocation
+
+| Asset | Name | bps | % |
+|---|---|--:|--:|
+{% for g in groups %}
+| **{{ g.name }}** | | **{{ g.bps | bps }}** | **{{ (g.bps / 100) | pct }}** |
+{% for h in g.holdings %}
+| `{{ h.asset | md }}` | {{ h.name | md }} | {{ h.bps | bps }} | {{ h.pct | pct }} |
+{% endfor %}
+{% endfor %}
+| **Cash (remainder)** | | **{{ cash_bps | bps }}** | **{{ (cash_bps / 100) | pct }}** |
+| **Total** | | **{{ (invested_bps + cash_bps) | bps }}** | **{{ ((invested_bps + cash_bps) / 100) | pct }}** |
+
+## Evidence
+
+{% if evidence %}
+| Input | Claim | Source | Observed | Age |
+|---|---|---|---|--:|
+{% for e in evidence %}
+| {% if e.source_url %}[`{{ e.input_id | md }}`]({{ e.source_url | replace(")", "%29") | replace(" ", "%20") }}){% else %}`{{ e.input_id | md }}`{% endif %}{% if not e.found %} (not in snapshot){% endif %} | {{ e.claim | md }} | {{ e.source or "–" }} | {{ e.observed_at }} | {{ e.age }} |
+{% endfor %}
+
+Age is measured from the source's own timestamp to the judgment time ({{ judged_at }}).
+{% else %}
+The model cited no evidence.
+{% endif %}
+{% endif %}
+
+## Workflow trace
+
+{% if trace %}
+{{ trace_label }}{% if not run.use_checker %}; the baseline publishes without enforcing this{% endif %}.
+
+| Event | State | Reasons |
+|---|---|---|
+{% for t in trace %}
+| `{{ t.event }}` | `{{ t.state }}` | {% for r in t.reasons %}`{{ r.value }}`{{ ", " if not loop.last }}{% else %}–{% endfor %} |
+{% endfor %}
+{% else %}
+No trace recorded.
+{% endif %}
+{% if coverage_notes %}
+
+## Data coverage
+
+{% for n in coverage_notes %}
+- {{ n | md }}
+{% endfor %}
+{% endif %}
+
+---
+
+Latency: total {{ run.latency.total_ms | ms }} · collect {{ run.latency.collect_ms | ms }} · model {{ run.latency.model_ms | ms }} · tools {{ run.latency.tools_ms | ms }} · check {{ run.latency.check_ms | ms }}
+
+Model calls: {{ run.llm_calls }}{% if run.usage %} · tokens {% for k, v in run.usage | dictsort %}{{ k | replace("_", " ") }} {{ "{:,}".format(v) }}{{ " · " if not loop.last }}{% endfor %}{% endif %} · tool calls: {{ run.tool_calls | length }}
+
+{% if run.errors %}
+Run notes: {% for e in run.errors %}{{ e | md }}{{ "; " if not loop.last }}{% endfor %}
+
+{% endif %}
+Generated {{ created_at }}
