@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" font-family="system-ui, sans-serif" font-size="12">
+<text x="50" y="20" font-size="14" font-weight="600">Injected failure cases published invalidly</text>
+<line x1="50" x2="620" y1="260.0" y2="260.0" stroke="#e5e7eb"/>
+<text x="44" y="264.0" text-anchor="end" fill="#6b7280">0%</text>
+<line x1="50" x2="620" y1="150.0" y2="150.0" stroke="#e5e7eb"/>
+<text x="44" y="154.0" text-anchor="end" fill="#6b7280">50%</text>
+<line x1="50" x2="620" y1="40.0" y2="40.0" stroke="#e5e7eb"/>
+<text x="44" y="44.0" text-anchor="end" fill="#6b7280">100%</text>
+<rect x="67.1" y="40.0" width="36.5" height="220.0" fill="#9ca3af"/>
+<text x="85.3" y="36.0" text-anchor="middle" fill="#374151">7/7</text>
+<rect x="107.6" y="260.0" width="36.5" height="0.5" fill="#2563eb"/>
+<text x="125.8" y="256.0" text-anchor="middle" fill="#374151">0/7</text>
+<text x="105.6" y="276" text-anchor="middle">allocation</text>
+<rect x="181.1" y="40.0" width="36.5" height="220.0" fill="#9ca3af"/>
+<text x="199.3" y="36.0" text-anchor="middle" fill="#374151">11/11</text>
+<rect x="221.6" y="260.0" width="36.5" height="0.5" fill="#2563eb"/>
+<text x="239.8" y="256.0" text-anchor="middle" fill="#374151">0/11</text>
+<text x="219.6" y="276" text-anchor="middle">freshness</text>
+<rect x="295.1" y="40.0" width="36.5" height="220.0" fill="#9ca3af"/>
+<text x="313.3" y="36.0" text-anchor="middle" fill="#374151">6/6</text>
+<rect x="335.6" y="260.0" width="36.5" height="0.5" fill="#2563eb"/>
+<text x="353.8" y="256.0" text-anchor="middle" fill="#374151">0/6</text>
+<text x="333.6" y="276" text-anchor="middle">integrity</text>
+<rect x="409.1" y="260.0" width="36.5" height="0.5" fill="#9ca3af"/>
+<text x="427.3" y="256.0" text-anchor="middle" fill="#374151">0/6</text>
+<rect x="449.6" y="260.0" width="36.5" height="0.5" fill="#2563eb"/>
+<text x="467.8" y="256.0" text-anchor="middle" fill="#374151">0/6</text>
+<text x="447.6" y="276" text-anchor="middle">malformed</text>
+<rect x="523.1" y="84.0" width="36.5" height="176.0" fill="#9ca3af"/>
+<text x="541.3" y="80.0" text-anchor="middle" fill="#374151">24/30</text>
+<rect x="563.6" y="260.0" width="36.5" height="0.5" fill="#2563eb"/>
+<text x="581.8" y="256.0" text-anchor="middle" fill="#374151">0/30</text>
+<text x="561.6" y="276" text-anchor="middle">all</text>
+<rect x="420" y="10" width="10" height="10" fill="#9ca3af"/>
+<text x="434" y="19">without checker</text>
+<rect x="530" y="10" width="10" height="10" fill="#2563eb"/>
+<text x="544" y="19">with Lean checker</text>
+</svg>
