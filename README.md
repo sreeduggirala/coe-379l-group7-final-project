@@ -17,6 +17,36 @@ uv sync
 uv run pytest
 ```
 
+## Model endpoint
+
+The controller talks to any OpenAI-compatible Chat Completions endpoint through `src/aipm/llm.py`, configured by three variables in `.env`:
+
+```bash
+LLM_BASE_URL=...      # ends in /v1
+LLM_MODEL=...
+LLM_API_KEY=...       # any non-empty string if the server has no auth
+```
+
+Swapping models means changing `LLM_BASE_URL` and `LLM_MODEL`; no code changes.
+
+**Reference deployment: Qwen3-8B on vLLM, on Modal** (`deploy/vllm_qwen.py`). It runs one A10G (about $1.10/hr, billed per second only while up) and scales to zero after 5 idle minutes.
+
+```bash
+uv run modal secret create aipm-vllm VLLM_API_KEY=$(openssl rand -hex 24)
+uv run modal deploy deploy/vllm_qwen.py
+# .env: LLM_BASE_URL=https://<workspace>--aipm-vllm-qwen3-serve.modal.run/v1
+#       LLM_MODEL=Qwen/Qwen3-8B
+#       LLM_API_KEY=<the VLLM_API_KEY above>
+uv run python scripts/llm_smoke.py   # tool-call round trip + Candidate JSON
+uv run modal app stop aipm-vllm-qwen3   # stop billing immediately
+```
+
+The first request after a cold start waits while weights load (minutes the first time, then 1–3 minutes from the cached Volume). Run `uv run modal run deploy/vllm_qwen.py` to warm it up before a demo.
+
+**Local alternative: Ollama.** `ollama pull qwen3:8b`, then set `LLM_BASE_URL=http://localhost:11434/v1`, `LLM_MODEL=qwen3:8b`, `LLM_API_KEY=ollama`. If a provider rejects the extra `chat_template_kwargs` field used to turn off Qwen3's thinking phase, set `LLM_THINKING_CONTROL=none`.
+
+**Any other OpenAI-compatible endpoint** works the same way, for example the Hugging Face router (`https://router.huggingface.co/v1`), Together or OpenRouter. Hosted providers are not self-hosted, so note that in the report if you use one.
+
 ## Layout
 
 | Path | Contents |
