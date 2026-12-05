@@ -58,3 +58,36 @@ def test_mega_cap_earnings_skips_ticker_gracefully_on_error(monkeypatch):
 
     df = calendar.mega_cap_earnings()
     assert df.empty
+
+
+def test_treasury_auctions_are_point_in_time_and_deduplicated(monkeypatch):
+    calls = []
+    rec = {"auction_date": "2026-10-15", "security_type": "Bill", "security_term": "4-Week", "cusip": "X1"}
+
+    class _Resp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"data": [rec]}
+
+    def fake_get(url, params, timeout):
+        calls.append((url, params["filter"]))
+        return _Resp()
+
+    monkeypatch.setattr(calendar.requests, "get", fake_get)
+    df = calendar.upcoming_treasury_auctions(date(2026, 10, 14))
+    assert len(calls) == 2  # upcoming_auctions and auctions_query
+    for _, f in calls:
+        assert "auction_date:gte:2026-10-14" in f and "announcemt_date:lte:2026-10-14" in f
+    assert len(df) == 1  # the same auction in both datasets appears once
+
+
+def test_backfill_skips_earnings_but_live_keeps_them(monkeypatch):
+    called = []
+    monkeypatch.setattr(calendar, "upcoming_treasury_auctions", lambda as_of=None: calendar.pd.DataFrame())
+    monkeypatch.setattr(calendar, "mega_cap_earnings", lambda: called.append(1) or calendar.pd.DataFrame())
+    calendar.fetch_all_configured(as_of=date(2026, 11, 4))
+    assert called == []
+    calendar.fetch_all_configured()
+    assert called == [1]

@@ -73,7 +73,7 @@ uv run python eval/run_eval.py labels
 
 ### 4. Caveats
 
-- **Backfilled snapshots have Fed-only news.** Snapshots built with `--as-of` (manifest `mode: "as_of"`) only carry Federal Reserve news, because the wire RSS feeds return current items only; see each manifest's `coverage_notes`. Live snapshots have full wire coverage. Every summary states this, and `ablation` and `labels` report live and backfilled snapshots separately, so news effects are not diluted by snapshots that never had wire news.
+- **Backfilled snapshots have thin wire news.** Snapshots built with `--as-of` (manifest `mode: "as_of"`) carry Federal Reserve and Federal Register news, but wire headlines (WSJ, CNBC, FT, ...) only when the as-of date falls inside the feeds' recent-items window. In the committed set, wire items appear from 2026-11-23 (1 item) and grow to 50 by 2026-12-02; see each manifest's `coverage_notes`. Live snapshots have full wire coverage. Every summary states this, and `ablation` and `labels` report live and backfilled snapshots separately, so news effects are not diluted by snapshots that never had wire news.
 - **Number-fidelity matcher.**
   - A stated number matches if it agrees with some numeric field of the cited input's row to the precision stated: `495.3` ~ 495.25, `500` ~ 503. Signs are ignored, and `x%` also matches the fraction x/100.
   - Dates, years, input ids and numbers glued to letters (`10Y`, `Q3`, `25bp`) are skipped. Unit words (`bn`, `k`) are not scaled.

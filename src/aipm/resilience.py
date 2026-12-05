@@ -31,7 +31,15 @@ def with_retries(
     last_exc: Exception | None = None
     for attempt in range(attempts):
         try:
-            return fn()
+            result = fn()
+            # Callers pass a bare requests.get(...), which returns a 503 instead of
+            # raising, and call raise_for_status() themselves afterwards. Retry
+            # those too; on the last attempt return the response so the caller's
+            # raise_for_status() reports it.
+            if (isinstance(result, requests.Response) and result.status_code in _RETRYABLE_STATUS
+                    and attempt < attempts - 1):
+                raise requests.HTTPError(f"HTTP {result.status_code}", response=result)
+            return result
         except requests.HTTPError as e:
             status = e.response.status_code if e.response is not None else None
             if status is not None and status not in _RETRYABLE_STATUS:

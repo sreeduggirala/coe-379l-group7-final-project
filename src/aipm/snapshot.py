@@ -274,7 +274,11 @@ def _yahoo_url(ticker: str) -> str:
 def norm_prices(df: pd.DataFrame, ctx: Ctx, module: str) -> pd.DataFrame:
     if df.empty:
         return pd.DataFrame()
-    df = df.copy()
+    # A live snapshot taken before the close gets a partial row for today with
+    # volume but no close: not an observation yet, and dated in the future.
+    df = df[df["close"].notna()].copy()
+    if df.empty:
+        return pd.DataFrame()
     df["date"] = df["price_date"].astype(str).str[:10]
     df["key"] = "PRICE:" + df["ticker"].astype(str)
     df["input_id"] = df["key"] + "@" + df["date"]
@@ -572,6 +576,8 @@ def fetch_module(module: str, as_of: date, live: bool) -> pd.DataFrame:
         return m.fetch_all_configured(weeks_back=26 + days_back // 7 + 1)
     if module == "crypto":
         return m.fetch_all_configured(days=min(365, 30 + days_back))
+    if module == "calendar":
+        return m.fetch_all_configured(as_of=None if live else as_of)
     if module == "federal_register":
         return m.fetch_all_configured(published_lte=None if live else as_of.isoformat(), per_page=50)
     return m.fetch_all_configured()

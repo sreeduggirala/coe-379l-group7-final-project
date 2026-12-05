@@ -68,9 +68,9 @@ ABLATION_ARMS = {"prices": "prices", "prices+macro": "prices_macro", "all": "che
 STAGES = ["collect_ms", "model_ms", "tools_ms", "check_ms", "total_ms"]
 DIMENSIONS = ["relevance", "faithfulness", "specificity"]
 BACKFILL_NOTE = (
-    "Backfilled (as-of) snapshots carry Fed-only news: the wire RSS feeds (WSJ, CNBC, ...) only "
-    "return current items. Live snapshots have the full wire coverage, so news effects are "
-    "reported separately for live and backfilled snapshots."
+    "Backfilled (as-of) snapshots carry Fed and Federal Register news but little or no wire news: "
+    "the wire RSS feeds (WSJ, CNBC, ...) only return recent items. Live snapshots have the full "
+    "wire coverage, so news effects are reported separately for live and backfilled snapshots."
 )
 
 
