@@ -40,9 +40,7 @@ def with_retries(
 
 After the last attempt the last retryable exception is re-raised.
 
-<Note>
-`with_retries` only sees an `HTTPError` if `fn` raises one. Most callers call `resp.raise_for_status()` **after** `with_retries` returns, so an HTTP 5xx response is returned, not retried, and then raises outside the wrapper. In practice the helper retries connection failures and timeouts. The tests in `tests/test_resilience.py` exercise the status-code paths with a callable that raises.
-</Note>
+Most callers pass a bare `requests.get(...)` and call `resp.raise_for_status()` after `with_retries` returns. The helper therefore also checks a returned `requests.Response`: a status in the retryable set is retried like a raised `HTTPError`. On the last attempt it returns that response, so the caller's `raise_for_status()` reports the failure.
 
 ## Where it is used
 
