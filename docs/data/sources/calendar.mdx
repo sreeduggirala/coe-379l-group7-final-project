@@ -19,8 +19,8 @@ description: "Upcoming catalysts: FOMC meetings, macro releases, Treasury auctio
 | --- | --- | --- | --- |
 | `fomc_meetings()` | `fomc` | [`config/calendar.yaml`](/configuration/calendar) | federalreserve.gov FOMC calendar |
 | `macro_releases()` | `macro_release` | `config/calendar.yaml` | BLS release schedule |
-| `upcoming_treasury_auctions(days_ahead=45)` | `treasury_auction` | FiscalData `v1/accounting/od/auctions_query`, `auction_date` from today to +45 days | FiscalData upcoming auctions |
-| `mega_cap_earnings()` | `mega_cap_earnings` | `yfinance.Ticker(t).calendar["Earnings Date"]` for AAPL, MSFT, NVDA, GOOGL, AMZN, META | Yahoo earnings calendar |
+| `upcoming_treasury_auctions(as_of=None, days_ahead=45)` | `treasury_auction` | FiscalData `v1/accounting/od/upcoming_auctions` and `v1/accounting/od/auctions_query`, `auction_date` from `as_of` (default today) to +45 days and `announcemt_date` on or before `as_of`; an auction in both datasets appears once | FiscalData upcoming auctions |
+| `mega_cap_earnings()` | `mega_cap_earnings` | `yfinance.Ticker(t).calendar["Earnings Date"]` for AAPL, MSFT, NVDA, GOOGL, AMZN, META; live snapshots only | Yahoo earnings calendar |
 
 Each row has `event_id` (sha1 of category, date, detail), `event_date`, `category`, `title`, `detail`, `source`. Earnings dates are estimates; a moved estimate becomes a new row. Only the auctions request uses `with_retries`; earnings failures per ticker print a warning.
 
@@ -30,6 +30,10 @@ Each row has `event_id` (sha1 of category, date, detail), `event_date`, `categor
 
 ## Point-in-time behavior
 
-Auctions and earnings are fetched relative to **today**, not the as-of date. For a historical snapshot, past auctions and earnings that happened between `as_of` and today are missing, while the YAML-based FOMC and macro dates reconstruct correctly. Treat current estimates as current knowledge, not archived history.
+The snapshot builder passes the as-of date to `fetch_all_configured(as_of)` for a backfill (`None` for a live snapshot).
+
+- **Treasury auctions** keep only auctions announced on or before the as-of date, so a backfill never sees an auction scheduled later. Both FiscalData datasets lag, and both stopped at mid-October 2026 records, so recent snapshots currently have no auction events.
+- **Earnings** are skipped in backfills (as-of date before today): yfinance returns only today's estimates, which a past date could not have seen. Live snapshots include them.
+- **FOMC and macro release** dates come from `config/calendar.yaml` and reconstruct correctly for any date.
 
 Tool: [`get_calendar`](/mcp/news).

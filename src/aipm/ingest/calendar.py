@@ -108,43 +108,54 @@ def mega_cap_earnings() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def upcoming_treasury_auctions(days_ahead: int = 45) -> pd.DataFrame:
-    since = date.today().isoformat()
-    until = (date.today() + timedelta(days=days_ahead)).isoformat()
+# Treasury publishes auctions in two FiscalData datasets: upcoming_auctions (the
+# schedule) and auctions_query (settled results). Both lag, and either can stall
+# upstream (both stopped at mid-October 2026 records), so query both.
+_AUCTION_ENDPOINTS = ("v1/accounting/od/upcoming_auctions", "v1/accounting/od/auctions_query")
+
+
+def upcoming_treasury_auctions(as_of: date | None = None, days_ahead: int = 45) -> pd.DataFrame:
+    """Auctions known on `as_of` (default today): announced on or before it and
+    held from it to `days_ahead` days later. The announcement filter keeps a
+    backfilled snapshot from seeing auctions scheduled after its date."""
+    as_of = as_of or date.today()
+    since, until = as_of.isoformat(), (as_of + timedelta(days=days_ahead)).isoformat()
     params = {
-        "filter": f"auction_date:gte:{since},auction_date:lte:{until}",
+        "filter": f"auction_date:gte:{since},auction_date:lte:{until},announcemt_date:lte:{since}",
         "sort": "auction_date",
         "page[size]": "200",
     }
-    resp = with_retries(
-        lambda: requests.get(
-            f"{FISCAL_BASE}/v1/accounting/od/auctions_query", params=params, timeout=30
-        ),
-        label="calendar",
-    )
-    resp.raise_for_status()
-    data = resp.json().get("data", [])
-
-    rows = []
-    for rec in data:
-        term = rec.get("security_term", "")
-        sec_type = rec.get("security_type", "")
-        detail = f"{sec_type} {term} auction (CUSIP {rec.get('cusip', '')})"
-        rows.append(
-            {
-                "event_id": _event_id("treasury_auction", rec["auction_date"], detail),
+    rows: dict[str, dict] = {}
+    for endpoint in _AUCTION_ENDPOINTS:
+        resp = with_retries(
+            lambda: requests.get(f"{FISCAL_BASE}/{endpoint}", params=params, timeout=30),
+            label="calendar",
+        )
+        resp.raise_for_status()
+        for rec in resp.json().get("data", []):
+            term = rec.get("security_term", "")
+            sec_type = rec.get("security_type", "")
+            detail = f"{sec_type} {term} auction (CUSIP {rec.get('cusip', '')})"
+            event_id = _event_id("treasury_auction", rec["auction_date"], detail)
+            rows.setdefault(event_id, {  # the same auction can appear in both datasets
+                "event_id": event_id,
                 "event_date": rec["auction_date"],
                 "category": "treasury_auction",
                 "title": f"{term} {sec_type} auction".strip(),
                 "detail": detail,
                 "source": "treasury_fiscaldata",
-            }
-        )
-    return pd.DataFrame(rows)
+            })
+    return pd.DataFrame(list(rows.values()))
 
 
-def fetch_all_configured() -> pd.DataFrame:
-    frames = [fomc_meetings(), macro_releases(), mega_cap_earnings(), upcoming_treasury_auctions()]
+def fetch_all_configured(as_of: date | None = None) -> pd.DataFrame:
+    """`as_of` set means a backfill: yfinance only knows today's earnings
+    estimates, which a past date could not have seen, so earnings are skipped."""
+    frames = [fomc_meetings(), macro_releases(), upcoming_treasury_auctions(as_of)]
+    if as_of is None or as_of >= date.today():
+        frames.append(mega_cap_earnings())
+    else:
+        print(f"[calendar] backfill as of {as_of}: skipping earnings (yfinance has only current estimates)")
     frames = [f for f in frames if not f.empty]
     if not frames:
         return pd.DataFrame()

@@ -254,3 +254,15 @@ def test_federal_register_uses_pipe_or_and_date_cap():
     q = parse_qs(urlsplit(responses.calls[0].request.url).query)
     assert q["conditions[term]"] == ['sanctions | "export control"']
     assert q["conditions[publication_date][lte]"] == ["2026-11-20"]
+
+
+def test_norm_prices_drops_partial_rows_without_a_close():
+    """A live snapshot taken before the close gets today's row with volume but no
+    close; it must not become the asset's latest (future-dated) price."""
+    today = date(2026, 12, 3)
+    raw = pd.DataFrame({
+        "ticker": ["SPY", "SPY"], "price_date": ["2026-12-02", "2026-12-03"],
+        "close": [738.86, float("nan")], "adj_close": [738.86, float("nan")], "volume": [34491100, 35735299],
+    })
+    out = S.norm_prices(raw, S.Ctx(as_of=today, live=True, cutoff=S.as_of_cutoff(today)), "market_prices")
+    assert out["input_id"].tolist() == ["PRICE:SPY@2026-12-02"]
