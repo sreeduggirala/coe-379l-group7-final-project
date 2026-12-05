@@ -160,7 +160,7 @@ def test_runs_numbers(world):
     assert "| without checker (all sources) | 1 | 1 | 1 | **1** (100%) |" in md
     assert "| with checker (all sources) | 2 | 2 | 1 | **0** (0%) |" in md
     assert "**1** (50%) produced a parseable candidate the oracle rejects" in md
-    assert "Fed-only news" in md  # the fixture snapshot is backfilled (mode as_of)
+    assert "little or no wire news" in md  # the fixture snapshot is backfilled (mode as_of)
     assert "| TotalOver100 | 2 |" in md and "| MalformedCandidate | 1 |" in md
     for f in ("runs.csv", "runs_invalid_publication.svg", "runs_latency.svg"):
         assert (world["results"] / f).exists()
@@ -205,7 +205,7 @@ def test_ablation_metrics_and_labeling_sheet(world):
     assert malformed["citations"] == 0 and math.isnan(malformed["citation_validity"])
 
     md = (world["results"] / "ablation_summary.md").read_text()
-    assert "## Backfilled (1 snapshots" in md and "Fed-only news" in md
+    assert "## Backfilled (1 snapshots" in md and "little or no wire news" in md
     assert (world["results"] / "ablation.svg").exists()
 
     # Blinded sheet: one item per (snapshot, arm) with a parsed candidate; arms only in the key.

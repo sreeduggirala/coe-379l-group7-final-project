@@ -39,7 +39,7 @@ The baseline publishes any parseable candidate. Malformed output gives it nothin
 
 ## Dataset caveats
 
-The committed snapshots (2026-11-04 to 2026-12-02) are all `mode: as_of`. Every one carries Fed RSS items (`NEWS:FED`) and Federal Register documents. Wire headlines (`wsj_markets`, `ft_alphaville`, `cnbc_top`) appear only from 2026-11-23, because those feeds return recent items only. `eval/model_runs.py`'s `BACKFILL_NOTE` and `eval/README.md` call backfilled news "Fed-only", which understates it. Check each manifest's `coverage_notes` before attributing news effects. None of the committed snapshots contains EIA, Congress, Databento, movers, or OFAC rows.
+The committed snapshots (2026-11-04 to 2026-12-02) are all `mode: as_of`. Every one carries Fed RSS items (`NEWS:FED`) and Federal Register documents. Wire headlines (`wsj_markets`, `ft_alphaville`, `cnbc_top`) appear only from 2026-11-23, because those feeds return recent items only. Check each manifest's `coverage_notes` before attributing news effects. None of the committed snapshots contains EIA, Congress, Databento, movers, or OFAC rows.
 
 <CardGroup cols={2}>
   <Card title="Injected cases" icon="syringe" href="/evaluation/injected-cases">Reproduce E1 and E2 offline.</Card>
