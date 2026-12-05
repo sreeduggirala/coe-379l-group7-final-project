@@ -53,18 +53,27 @@ The first request after a cold start waits while weights load (minutes the first
 Prerequisites: a snapshot in `snapshots/<date>/` (`uv run python -m aipm.snapshot --as-of <date>`), the Lean checker built (`cd lean && lake build`), and the `LLM_*` variables pointing at a running endpoint.
 
 ```bash
-uv run python -m aipm.controller --as-of 2026-11-20                     # full run, Lean decides
-uv run python -m aipm.controller --as-of 2026-11-20 --sources prices    # price-only ablation
-uv run python -m aipm.controller --as-of 2026-11-20 --no-checker        # baseline: publish anything that parses
-uv run python -m aipm.controller --snapshot path/to/snapshot_dir --now 1795000000   # judge at a chosen time
+uv run python -m aipm.controller --as-of 2026-11-20 --temperature 0.7                    # full run, Lean decides
+uv run python -m aipm.controller --as-of 2026-11-20 --temperature 0.7 --sources prices   # price-only ablation
+uv run python -m aipm.controller --as-of 2026-11-20 --temperature 0.7 --no-checker       # baseline: publish anything that parses
+uv run python -m aipm.controller --snapshot path/to/snapshot_dir --now 1795000000        # judge at a chosen time
 ```
+
+**Use `--temperature 0.7` with Qwen3.** The default is 0 so that evaluation runs are reproducible, but Qwen3's model card warns against greedy decoding. At 0, Qwen3-8B often falls into a repetition loop in the final answer and lists the same asset several times, so Lean rejects the candidate (`DuplicateAsset`, often with `TotalOver100`). At 0.7 it published in 3 of 3 runs on 2026-12-02.
+
+What a run's console summary tells you:
+
+- `"tool loop stopped: context budget reached"` in `errors` is normal. The controller stops tool calls before the next reply would overflow the model's context, then asks for the final answer.
+- `"tool loop hit the 8-round limit"` means the model spent every round on tools. If you see it often, check that you are on current `main`.
+- `TotalOver100` or `UnknownEvidence` from Lean means the model's output broke a rule and the checker did its job. Check the temperature and the Ollama settings above (`LLM_THINKING_CONTROL=reasoning_effort`, and `ollama ps` showing a 16384 context) before blaming the model.
+- With `--no-checker`, `final_state` is `published` whatever the model says; `oracle` and `oracle_reasons` show what Lean would have decided.
 
 Each run starts the requested MCP servers over stdio against that snapshot, lets the model call tools (at most 8 rounds), asks for a `Candidate` constrained to its JSON schema, and sends the events to the Lean checker. Only a `published` verdict from Lean publishes. If the checker can't be run, the result is a rejection. The full record goes to `runs/<as_of>/<run_id>.json` (`RunResult`, schema in `schemas/run_result.schema.json`). It includes the candidate, Lean's trace, the Python oracle's verdict, every tool call with the input_ids it returned, per-stage latency and token usage. Historical snapshots are judged at 23:59:59 New York time on their own date unless `--now` is given. Prompts live in `prompts/`.
 
 ## Daily reports
 
 ```bash
-uv run python -m aipm.controller --as-of 2026-11-20 --report   # run, then render the report
+uv run python -m aipm.controller --as-of 2026-11-20 --temperature 0.7 --report   # run, then render the report
 uv run python -m aipm.report runs/2026-11-20/<run_id>.json     # render one existing run
 uv run python -m aipm.report --all runs/                       # render every run and the index
 ```
