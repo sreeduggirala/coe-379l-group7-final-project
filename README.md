@@ -70,6 +70,16 @@ What a run's console summary tells you:
 
 Each run starts the requested MCP servers over stdio against that snapshot, lets the model call tools (at most 8 rounds), asks for a `Candidate` constrained to its JSON schema, and sends the events to the Lean checker. Only a `published` verdict from Lean publishes. If the checker can't be run, the result is a rejection. The full record goes to `runs/<as_of>/<run_id>.json` (`RunResult`, schema in `schemas/run_result.schema.json`). It includes the candidate, Lean's trace, the Python oracle's verdict, every tool call with the input_ids it returned, per-stage latency and token usage. Historical snapshots are judged at 23:59:59 New York time on their own date unless `--now` is given. Prompts live in `prompts/`.
 
+## Live demo
+
+```bash
+./demo.sh warmup   # before presenting: preflight checks, start Ollama if needed, load the model for 2 hours
+./demo.sh          # warm up, open the report index, then a narrated live run on the latest snapshot
+./demo.sh run      # the live run only; pass a date to pick a snapshot
+```
+
+`--live` (which `demo.sh` uses) narrates a controller run for an audience: each tool call as the model makes it, a spinner and timer while the model works, the Lean trace, a verdict box with rejection reasons in plain English, the allocation as a table, and the rationale. It replaces the JSON summary; the run record is the same. A full local run takes several minutes, mostly in the model, so start it before you talk through the existing reports. Each run resets Ollama's keep-alive to its default, so run `./demo.sh warmup` again shortly before presenting if you rehearse.
+
 ## Daily reports
 
 ```bash

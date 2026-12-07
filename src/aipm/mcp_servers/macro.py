@@ -15,7 +15,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from aipm.config import load_sources
-from aipm.mcp_servers._store import Store, dumps, num, snapshot_dir_from_env
+from aipm.mcp_servers._store import Store, dumps, num, server_log_level, snapshot_dir_from_env
 
 MAX_LOOKBACK = 60
 MAX_SERIES = 80
@@ -62,6 +62,7 @@ def build_server(snapshot_dir: Path | str | None = None) -> MCPServer:
     store = Store(Path(snapshot_dir) if snapshot_dir else snapshot_dir_from_env())
     server = MCPServer(
         "aipm-macro",
+        log_level=server_log_level(),
         instructions="Macro, rates, liquidity and positioning data from a frozen snapshot. "
         "Each series is dated by its release time; cite input_ids (FEAT:* ids for changes).",
     )

@@ -26,6 +26,12 @@ from aipm.models import ManifestInput, SnapshotManifest, load_portfolio_config
 from aipm.snapshot import _et, as_of_cutoff
 
 ENV_VAR = "AIPM_SNAPSHOT"
+LOG_LEVEL_VAR = "AIPM_MCP_LOG_LEVEL"  # the controller sets ERROR in --live mode to keep the screen clean
+
+
+def server_log_level() -> str:
+    level = os.environ.get(LOG_LEVEL_VAR, "INFO").upper()
+    return level if level in ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL") else "INFO"
 
 
 def snapshot_dir_from_env() -> Path:
