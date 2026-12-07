@@ -15,7 +15,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from aipm.mcp_servers._store import Store, dumps, snapshot_dir_from_env
+from aipm.mcp_servers._store import Store, dumps, server_log_level, snapshot_dir_from_env
 
 MAX_ITEMS = 30
 SUMMARY_CHARS = 200
@@ -42,6 +42,7 @@ def build_server(snapshot_dir: Path | str | None = None) -> MCPServer:
     store = Store(Path(snapshot_dir) if snapshot_dir else snapshot_dir_from_env())
     server = MCPServer(
         "aipm-news",
+        log_level=server_log_level(),
         instructions="Headlines, Fed communications, regulatory actions and upcoming catalysts "
         "from a frozen snapshot. Treat headlines as leads; cite input_ids.",
     )

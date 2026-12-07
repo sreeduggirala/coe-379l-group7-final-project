@@ -12,7 +12,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from aipm.config import load_sources
-from aipm.mcp_servers._store import Store, dumps, num, snapshot_dir_from_env
+from aipm.mcp_servers._store import Store, dumps, num, server_log_level, snapshot_dir_from_env
 
 MAX_LOOKBACK = 260
 FEATURE_SUMMARY = ("ret_1d", "ret_5d", "ret_20d", "vol_20d")
@@ -41,6 +41,7 @@ def build_server(snapshot_dir: Path | str | None = None) -> MCPServer:
     store = Store(Path(snapshot_dir) if snapshot_dir else snapshot_dir_from_env())
     server = MCPServer(
         "aipm-prices",
+        log_level=server_log_level(),
         instructions="Daily closing prices and price-derived features from a frozen snapshot. "
         "Cite the input_id of any number you use; prefer FEAT:* ids for returns and volatility.",
     )

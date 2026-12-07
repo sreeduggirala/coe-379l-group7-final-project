@@ -47,7 +47,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
 from string import Template
-from typing import Any, Protocol
+from typing import Any, Callable, Protocol
 
 import anyio
 from mcp.client.client import Client
@@ -59,7 +59,7 @@ from aipm import oracle
 from aipm.checker import CheckerError, malformed_request, normal_path_request, run_checker
 from aipm.config import REPO_ROOT
 from aipm.mcp_servers import SERVERS
-from aipm.mcp_servers._store import ENV_VAR
+from aipm.mcp_servers._store import ENV_VAR, LOG_LEVEL_VAR
 from aipm.models import (
     Candidate,
     CheckerRequest,
@@ -97,6 +97,22 @@ RESERVE_TOKENS = 3_000
 BUDGET_NOTE = "[omitted: context budget reached. Stop calling tools and give your final answer with the evidence you already have.]"
 # "input_id", and variants such as list_assets' "price_input_id".
 _INPUT_ID_RE = re.compile(r'"[a-z_]*input_id"\s*:\s*"([^"]+)"')
+
+# Optional live-progress hook: called as progress(event, data). Events:
+#   servers_started {servers, tools, ms}
+#   model_start     {stage: "research" | "answer", round, attempt}
+#   model_end       {ms}
+#   tool_call       {server, tool, args, ids, error, budget}
+#   analysis        {text}: the model's plain-text view after the tool loop
+#   answer_invalid  {attempt, error}
+#   candidate       {candidate}
+#   checking        {checker: bool}
+# It only observes; the run is the same with or without it.
+Progress = Callable[[str, dict[str, Any]], None]
+
+
+def _no_progress(event: str, data: dict[str, Any]) -> None:
+    pass
 
 
 # ---------------------------------------------------------------------------
@@ -216,21 +232,27 @@ class _Analysis:
 
 
 async def _analyze(snapshot_dir: Path, manifest: SnapshotManifest, cfg: PortfolioConfig,
-                   sources: list[str], model: LLM, max_tool_rounds: int) -> _Analysis:
+                   sources: list[str], model: LLM, max_tool_rounds: int,
+                   progress: Progress = _no_progress) -> _Analysis:
     out = _Analysis(model=getattr(model, "model", None))
 
-    def call_model(messages, **kw) -> llm_mod.ChatResult:
+    def call_model(messages, stage: str, **kw) -> llm_mod.ChatResult:
+        progress("model_start", {"stage": stage, **kw.pop("_info", {})})
         t0 = time.perf_counter()
         try:
             return model.chat(messages, **kw)
         finally:
-            out.model_ms += (time.perf_counter() - t0) * 1000
+            ms = (time.perf_counter() - t0) * 1000
+            out.model_ms += ms
             out.llm_calls += 1
+            progress("model_end", {"ms": ms})
 
     async with AsyncExitStack() as stack:
         # COLLECTING: start one stdio server per requested source.
         t0 = time.perf_counter()
         env = {**get_default_environment(), ENV_VAR: str(snapshot_dir.resolve())}
+        if LOG_LEVEL_VAR in os.environ:
+            env[LOG_LEVEL_VAR] = os.environ[LOG_LEVEL_VAR]
         clients: dict[str, Client] = {}
         tools: list[dict] = []
         for name in sources:
@@ -242,6 +264,7 @@ async def _analyze(snapshot_dir: Path, manifest: SnapshotManifest, cfg: Portfoli
             tools += llm_mod.mcp_tools_to_openai(listing.tools, prefix=name)
         out.servers = list(clients)
         out.collect_ms = (time.perf_counter() - t0) * 1000
+        progress("servers_started", {"servers": out.servers, "tools": len(tools), "ms": out.collect_ms})
 
         # ANALYZING: tool loop.
         messages: list[dict] = [
@@ -254,12 +277,13 @@ async def _analyze(snapshot_dir: Path, manifest: SnapshotManifest, cfg: Portfoli
         # Tool definitions are re-sent on every call, so they count against the budget.
         budget = context_tokens() - RESERVE_TOKENS - _est_tokens(tools)
         exhausted = False
-        for _ in range(max_tool_rounds):
-            res = call_model(messages, tools=tools or None)
+        for rnd in range(max_tool_rounds):
+            res = call_model(messages, "research", tools=tools or None, _info={"round": rnd + 1})
             _sum_usage(out.usage, res.usage)
             out.model = res.model or out.model
             if not res.tool_calls:
                 messages.append({"role": "assistant", "content": res.content or ""})
+                progress("analysis", {"text": res.content or ""})
                 break
             messages.append(llm_mod.assistant_message(res))
             for tc in res.tool_calls:
@@ -288,6 +312,9 @@ async def _analyze(snapshot_dir: Path, manifest: SnapshotManifest, cfg: Portfoli
                 rec.input_ids = list(dict.fromkeys(_INPUT_ID_RE.findall(text)))
                 out.tool_calls.append(rec)
                 messages.append(llm_mod.tool_message(tc.id, text))
+                progress("tool_call", {"server": rec.server, "tool": rec.tool, "args": rec.args,
+                                       "ids": len(rec.input_ids), "error": rec.is_error,
+                                       "budget": text == BUDGET_NOTE})
             if exhausted:
                 out.errors.append("tool loop stopped: context budget reached")
                 break
@@ -299,11 +326,13 @@ async def _analyze(snapshot_dir: Path, manifest: SnapshotManifest, cfg: Portfoli
     for attempt in range(2):
         raw = None
         try:
-            res = call_model(messages, schema=Candidate, thinking=False)
+            res = call_model(messages, "answer", schema=Candidate, thinking=False,
+                             _info={"attempt": attempt + 1})
             _sum_usage(out.usage, res.usage)
             out.model = res.model or out.model
             raw = res.message.content if res.message is not None else res.content
             out.candidate = Candidate.model_validate(res.parsed)
+            progress("candidate", {"candidate": out.candidate})
             return out
         except llm_mod.LLMOutputError as e:
             raw, err = e.raw, str(e)
@@ -311,6 +340,7 @@ async def _analyze(snapshot_dir: Path, manifest: SnapshotManifest, cfg: Portfoli
             err = f"the JSON does not match the schema: {e.errors(include_url=False)}"
         out.raw_output = raw
         out.errors.append(f"final answer attempt {attempt + 1} invalid: {err}")
+        progress("answer_invalid", {"attempt": attempt + 1, "error": err})
         messages += [
             {"role": "assistant", "content": raw or ""},
             {"role": "user", "content": f"That reply was invalid ({err}). Reply again with only the JSON object."},
@@ -326,6 +356,7 @@ def run(
     now: int | None = None,
     out_dir: str | Path | None = REPO_ROOT / "runs",
     max_tool_rounds: int = 8,
+    progress: Progress | None = None,
 ) -> RunResult:
     """One end-to-end run on one snapshot. See the module docstring."""
     t_start = time.perf_counter()
@@ -339,7 +370,8 @@ def run(
     model = llm or OpenAICompatLLM()
     judge_at = now if now is not None else default_now(manifest.as_of)
 
-    a = anyio.run(_analyze, snapshot_dir, manifest, cfg, sources, model, max_tool_rounds)
+    progress = progress or _no_progress
+    a = anyio.run(_analyze, snapshot_dir, manifest, cfg, sources, model, max_tool_rounds, progress)
     t_candidate = time.perf_counter()
 
     # CHECKING. Validate at `judge_at`; publish at judge_at + the wall-clock
@@ -355,6 +387,7 @@ def run(
     else:
         request = malformed_request(cfg, manifest, Reason.MalformedCandidate)
 
+    progress("checking", {"checker": use_checker})
     if use_checker:
         try:
             result = run_checker(request)
@@ -434,15 +467,33 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--temperature", type=float, default=0.0)
     ap.add_argument("--out", default=str(REPO_ROOT / "runs"), help="output directory for RunResult JSON")
     ap.add_argument("--report", action="store_true", help="also render reports/<as_of>/<run_id>.{html,md}")
+    ap.add_argument("--live", action="store_true",
+                    help="narrate the run as it happens and end with a readable summary instead of JSON")
     args = ap.parse_args(argv)
 
+    live = None
+    if args.live:
+        from aipm.live import LiveView
+
+        live = LiveView()
+        os.environ.setdefault(LOG_LEVEL_VAR, "ERROR")  # server INFO logs would interleave with the view
     try:
         model = OpenAICompatLLM(chat_kwargs={"temperature": args.temperature})
+        if live:
+            live.start(args.snapshot or args.as_of, model.model, args.temperature, args.sources.split(","),
+                       not args.no_checker)
         res = run(args.snapshot or args.as_of, sources=args.sources.split(","), use_checker=not args.no_checker,
-                  llm=model, now=args.now, out_dir=args.out, max_tool_rounds=args.max_tool_rounds)
+                  llm=model, now=args.now, out_dir=args.out, max_tool_rounds=args.max_tool_rounds,
+                  progress=live.on_event if live else None)
     except (llm_mod.LLMConfigError, FileNotFoundError, ValueError) as e:
+        if live:
+            live.stop()
         print(f"error: {e}", file=sys.stderr)
         return 2
+    except BaseException:
+        if live:
+            live.stop()  # don't leave a spinner running over the traceback
+        raise
     summary = {
         "run_id": res.run_id, "as_of": res.as_of, "final_state": res.final_state,
         "reasons": [r.value for r in res.reasons], "published": res.published,
@@ -459,7 +510,10 @@ def main(argv: list[str] | None = None) -> int:
         from aipm.report import render_run
 
         summary["report"] = str(render_run(res)["html"])
-    print(json.dumps(summary, indent=2))
+    if live:
+        live.finish(res, summary.get("report"))
+    else:
+        print(json.dumps(summary, indent=2))
     return 0 if res.published else 1
 
 
